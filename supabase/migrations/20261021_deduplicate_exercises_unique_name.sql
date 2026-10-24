@@ -175,13 +175,13 @@ REVOKE ALL ON public.exercise_repoint_backup_20261021 FROM PUBLIC, anon, authent
 --    the session_logs statement matches 0 rows and is there for completeness)
 -- ------------------------------------------------------------
 INSERT INTO public.exercise_repoint_backup_20261021 (table_name, row_id, old_exercise_id, new_exercise_id)
-SELECT 'plan_exercises', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'
+SELECT 'plan_exercises', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'::uuid
   FROM public.plan_exercises WHERE exercise_id = '79bb09ba-6c40-454c-89b5-f69974f66277'
 UNION ALL
-SELECT 'sessions', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'
+SELECT 'sessions', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'::uuid
   FROM public.sessions WHERE exercise_id = '79bb09ba-6c40-454c-89b5-f69974f66277'
 UNION ALL
-SELECT 'session_logs', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'
+SELECT 'session_logs', id, exercise_id, 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'::uuid
   FROM public.session_logs WHERE exercise_id = '79bb09ba-6c40-454c-89b5-f69974f66277';
 
 UPDATE public.plan_exercises SET exercise_id = 'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'
