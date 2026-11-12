@@ -193,3 +193,122 @@ nullability.
 1. Should admins be able to edit a therapist's licence number or clinic? (Needs a function.)
 2. Mobile: is the shell's sidebar collapse (F15) wanted now? Without it no page is usable at phone width.
 3. Delete the dead `patientStore.createPatient` / `updatePatientStatus` (D7)?
+
+---
+
+# After the build: results (2026-11-12)
+
+## What changed
+
+| Phase | Commit | Files |
+|---|---|---|
+| P1 | `2bee99b` | `docs/admin-module-audit-2026-11-12.md` |
+| P2 | `699c877` | `src/services/database.types.ts` (regenerated), `src/services/adminApi.ts` (new) |
+| P3 | `f806d90` | `src/router/index.ts`, `src/stores/authStore.ts`, `src/views/AccountStatusView.vue` (new), `src/views/LoginView.vue`, `src/components/layout/AppSidebar.vue`, `AppHeader.vue`; `src/views/RegisterView.vue` deleted |
+| P4 | `1c310f9` | `src/views/AdminView.vue` and `src/stores/adminStore.ts` (rewritten), `src/components/admin/AdminOverviewTab.vue`, `format.ts`, `admin-shared.css`; shared: `AppToast.vue`, `composables/useToast.ts`, `AppConfirmDialog.vue` (new), `AppModal.vue`, `AppTable.vue`, `AppTabs.vue`, `App.vue`; `components/modals/AddTherapistModal.vue` deleted |
+| P5 | `44a9aa5` | `src/components/admin/AdminTherapistsTab.vue` |
+| P6 | `ecfb34d` | `src/components/admin/InviteTherapistModal.vue` |
+| P7 | `0b60d10` | `src/components/admin/AdminPatientsTab.vue` |
+| P8 | `9a52812` | `src/components/admin/AdminAuditTab.vue` |
+| P9 | `56e6216` | `src/views/SettingsView.vue`, `src/stores/authStore.ts`, `src/components/modals/AddPatientModal.vue`, `src/stores/exerciseStore.ts` |
+| P10 | `6296b03` and the commit that adds this section | `AppTabs.vue`, `AppTable.vue`, `AdminTherapistsTab.vue`, `AppToast.vue` |
+
+Commits are local only and contain only this work. Uncommitted changes that were already in the
+working tree (for example the startup-progress lines in `authStore.ts`, `src/startup/`,
+`reportStore.ts`) were left unstaged, so `HEAD` on its own may not build without them; the working
+tree does.
+
+## Done criteria
+
+| Criterion | Result |
+|---|---|
+| `npm run build` (vue-tsc + vite) | Passes. The only warning is the existing "chunk larger than 500 kB" for `ReportsView`. |
+| Lint | ESLint is clean on every file added or rewritten here. Repo-wide it reports 31 errors, all present before this work (42 before; the drop is from deleted files), almost all `no-explicit-any` in older code. oxlint: the same 2 unused-import errors as before. Not fixed: out of scope. |
+| `npm run check:css` (source scan) | Passes. |
+| Tests | The repo has no test runner or test files. |
+| One `<h1>` per route | Measured on `/admin` (all four tabs), `/account-status`, `/settings`: one each. |
+| No new console warnings | None seen while exercising every admin flow (no Vue warnings, no errors). |
+| No direct admin writes | `adminApi.ts`, `adminStore.ts`, `AdminView.vue` and `components/admin/*` contain no `insert`, `update`, `upsert` or `delete`. The only direct reads are `therapist_profiles` (clinic, licence) and `admin_audit_log`. |
+| No native dialogs | No `alert()` or `confirm()` left in `src/`. |
+| No hard-coded demo data | The `PT-12345` licence number is gone; every figure on `/admin` comes from a function or table. |
+
+## How it was verified
+
+I cannot sign in as an admin, so the real views were run in the dev server with a **test-only
+network stub injected into the browser tab** (it replaced `fetch` for Supabase URLs and returned
+made-up rows; nothing was added to the codebase and nothing was sent to the project). Against
+that stub:
+
+- Overview: tiles match the stubbed `admin_overview()` / `admin_message_stats()`; tiles link to the filtered tabs.
+- Therapists: Verify, Reject, Set pending, Deactivate, Reactivate each call the right function with the right arguments (reason trimmed), refetch `admin_list_users()` afterwards, and roll back with an error toast when the call fails.
+- Patients: assign, reassign and unassign call `admin_assign_patient` (null to unassign); cancel restores the select and makes no call; a 22023 refusal shows its message in the dialog; an ineligible current therapist is shown but cannot be re-selected.
+- Audit: server-side pagination (`offset`/`limit`), action filter (`action=eq.…`), details rendered as sentences, ids resolved to names, network failure shows a banner over the stale rows.
+- Invite: client validation, `email_exists`, `provision_failed` (cleanup done, and cleanup failed with the user id), `forbidden`, then success. The password was absent from localStorage, sessionStorage, the URL, the Pinia state, the console and the DOM after closing; Esc does not close the password step.
+- Dialogs: focus moves in, Tab and Shift+Tab stay inside, Esc closes, focus returns to the trigger.
+- Tabs: Left/Right/Home/End move and select; one tab stop.
+- Contrast (computed from rendered colours): every text sample is at least 4.5:1 in light and dark (lowest: 4.83:1, primary buttons and the selected tab).
+- Layout: no page overflow at 1366 and 768; tables scroll inside their own focusable region.
+- Routing: admin is redirected from `/dashboard` and `/patients` to `/admin`; rejected and deactivated therapists are sent to `/account-status` from every therapist route and from `/admin`, with Settings still open; "Check again" returns an activated therapist to `/dashboard`; an active therapist opening `/admin` lands on `/dashboard`.
+
+## Not verified
+
+- **Anything against the live database.** Real RLS, real grants, real error bodies and the real Edge Function were not exercised. The pending-therapist page was checked in the browser for rejected and deactivated only (pending uses the same code path).
+- **Phone width in the real shell.** At 375px the fixed 224px sidebar leaves about 150px of content on every route (F15). The admin screens were measured at 375px only with the sidebar hidden by a test-only style; they fit without overflow there.
+- The Settings and Add Patient fixes were type-checked and read, not exercised end to end.
+- Screen-reader output was checked through roles, names and live regions in the DOM, not with a screen reader.
+
+## Needs a database change from you (none was made)
+
+1. **Edit a therapist's licence number / clinic as admin.** No function exists, so the old "Edit therapist" dialog was removed.
+2. **Reissue a temporary password.** If the one-time password is lost there is no way to get another: the invite cannot be repeated (`email_exists`) and the portal has no password reset. A `reset-therapist-password` Edge Function, or a "forgot password" flow, would close this.
+3. Optional: `admin_list_patients()` returns all rows. Fine now; it will want server-side paging when the patient count grows (the tab pages client-side, 25 per page).
+
+---
+
+# Manual test script
+
+Use a throwaway email address. Run steps as **Admin** in one browser and as the **Therapist** in a
+private window. Expected results are in italics.
+
+**A. Access**
+1. Admin: sign in. *Lands on `/admin`, Overview tab. Sidebar shows Administration and Settings only.*
+2. Admin: type `/#/dashboard` in the address bar. *Redirected to `/admin`.*
+3. Demo therapist: sign in. *Lands on `/dashboard`.* Type `/#/admin`. *Redirected to `/dashboard`.*
+4. Signed out: open `/#/register`. *Sign-in page; no "Sign up" link, a line saying accounts are created by an administrator.*
+
+**B. Overview**
+5. Admin: compare the tiles with `select admin_overview();` and `select admin_message_stats();` run as the admin. *Numbers match. A tile says "Stuck sessions"; nothing says "failed" or "active sessions".*
+
+**C. Invite**
+6. Admin: Invite therapist, submit empty. *Inline errors on Full name and Email; focus on Full name.*
+7. Fill name, the throwaway email, clinic, licence; leave "Verify now" off; Create account. *"Therapist account created", a temporary password, a Copy button, "will not be shown again".* Press Esc. *Dialog stays open.* Copy, then "I have saved the password". *Dialog closes; the new therapist is in the Therapists tab as Pending, Active.*
+8. Invite the same email again. *"An account with this email address already exists." under Email.*
+9. Therapist: sign in with the temporary password. *Lands on "Account status": "Your account is awaiting verification by an administrator." Sidebar shows Account status and Settings.* Open `/#/patients`. *Back on Account status.* Change the password under Settings, Security. *Works.*
+
+**D. Verify**
+10. Admin: Therapists, Verify the new therapist. *Toast; badge becomes Verified.*
+11. Therapist: press "Check again". *Lands on `/dashboard` with the full menu and no patients.*
+
+**E. Assign**
+12. Admin: Patients, tick "Unassigned only", pick the new therapist in a patient's select. *Dialog names the patient and the therapist.* Cancel. *Select returns to Unassigned.* Do it again and confirm. *Toast; the row shows the therapist.*
+13. Therapist: reload Patients. *That patient is listed.*
+14. Admin: move the same patient to the demo therapist. *Dialog names the patient and BOTH therapists.* Confirm.
+15. Therapist: reload Patients. *The patient is gone.* Demo therapist: *the patient is there.* Move the patient back to the new therapist for the next steps.
+
+**F. Deactivate and reactivate**
+16. Admin: Therapists, Deactivate the new therapist. *Dialog with an optional reason and the number of assigned patients.* Enter a reason, confirm. *Badge: Deactivated.*
+17. Therapist: reload. *Account status: "Your account has been deactivated."* Sign out and in again. *Signs in; same page; no patient data anywhere.*
+18. Admin: Patients. *The patient's select shows the therapist with "(not verified and active)"; that therapist is not offered for any other patient.*
+19. Admin: Reactivate. Therapist: "Check again". *Dashboard and the patient are back.*
+20. Admin: Reject the therapist (with a note). Therapist: reload. *"Your account was not verified."* Admin: Verify again to restore.
+
+**G. Audit log**
+21. Admin: Audit log. *Newest first: one entry each for the invite, each verification change, each assignment, the deactivate and the reactivate, with your email, the therapist's or patient's name, and your reason and note as text.* Filter by "Patient assignment". *Only assignment rows.*
+
+**H. Portal fixes (as the demo therapist)**
+22. Settings, Profile. *Licence number shows the real value (or "Not on file"), read-only, with a note; Email is read-only.* Change the name and save. *"Profile updated successfully".*
+23. Patients, Add Patient, fill and submit. *Success screen with the invite code; the patient appears in the list.*
+24. Assign Exercise to one of your patients. *Plan is created.*
+
+**I. Keyboard**
+25. On `/admin`: Tab to the tab list, use Left/Right. *Tabs change.* Open Deactivate with Enter. *Focus is in the dialog; Tab stays inside; Esc closes and focus returns to the Deactivate button.*

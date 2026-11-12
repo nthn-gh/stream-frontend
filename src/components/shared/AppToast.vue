@@ -86,32 +86,23 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
   max-width: 400px;
   padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-4);
   border: 1px solid var(--border);
-  border-left-width: 4px;
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   color: var(--text-primary);
   box-shadow: var(--shadow-elevated);
   animation: app-toast-in 0.18s ease-out;
 }
-.app-toast--success {
-  border-left-color: var(--success);
-}
 .app-toast--success .app-toast__icon {
   color: var(--status-active-text);
-}
-.app-toast--info {
-  border-left-color: var(--info);
 }
 .app-toast--info .app-toast__icon {
   color: var(--status-info-text);
 }
-.app-toast--error {
-  border-left-color: var(--error);
-}
 .app-toast--error .app-toast__icon {
   color: var(--status-danger-text);
 }
-/* The status-*-text tokens are light on dark surfaces in dark mode, so they stay readable on --bg-card. */
+/* The type is carried by the icon and its colour. The status-*-text tokens are light in dark mode,
+   so they stay readable on --bg-card. */
 
 .app-toast__icon {
   margin-top: 2px;
