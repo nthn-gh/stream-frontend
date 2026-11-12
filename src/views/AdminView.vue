@@ -16,6 +16,9 @@
       <template #therapists>
         <AdminTherapistsTab v-if="visited.has('therapists')" />
       </template>
+      <template #patients>
+        <AdminPatientsTab v-if="visited.has('patients')" />
+      </template>
     </AppTabs>
 
     <InviteTherapistModal v-model="showInvite" @invited="handleInvited" />
@@ -32,6 +35,7 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 import AppTabs from '@/components/shared/AppTabs.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AdminOverviewTab from '@/components/admin/AdminOverviewTab.vue'
+import AdminPatientsTab from '@/components/admin/AdminPatientsTab.vue'
 import AdminTherapistsTab from '@/components/admin/AdminTherapistsTab.vue'
 import InviteTherapistModal from '@/components/admin/InviteTherapistModal.vue'
 import '@/components/admin/admin-shared.css'
@@ -39,6 +43,7 @@ import '@/components/admin/admin-shared.css'
 const TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'therapists', label: 'Therapists' },
+  { value: 'patients', label: 'Patients' },
 ]
 
 const route = useRoute()
