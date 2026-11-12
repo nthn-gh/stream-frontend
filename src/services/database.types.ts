@@ -10,13 +10,46 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string | null
+          created_at: string
+          details: Json
+          id: string
+          target_id: string | null
+          target_type: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          id?: string
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
       alerts: {
         Row: {
-          created_at: string | null
+          created_at: string
           id: string
           message: string
           patient_id: string
@@ -26,7 +59,7 @@ export type Database = {
           type: string
         }
         Insert: {
-          created_at?: string | null
+          created_at?: string
           id?: string
           message: string
           patient_id: string
@@ -36,7 +69,7 @@ export type Database = {
           type: string
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
           id?: string
           message?: string
           patient_id?: string
@@ -57,7 +90,7 @@ export type Database = {
       }
       exercise_plans: {
         Row: {
-          created_at: string | null
+          created_at: string
           end_date: string
           id: string
           name: string
@@ -65,10 +98,10 @@ export type Database = {
           start_date: string
           status: string | null
           therapist_id: string
-          updated_at: string | null
+          updated_at: string
         }
         Insert: {
-          created_at?: string | null
+          created_at?: string
           end_date: string
           id?: string
           name: string
@@ -76,10 +109,10 @@ export type Database = {
           start_date: string
           status?: string | null
           therapist_id: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
           end_date?: string
           id?: string
           name?: string
@@ -87,7 +120,7 @@ export type Database = {
           start_date?: string
           status?: string | null
           therapist_id?: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
@@ -109,7 +142,7 @@ export type Database = {
       exercises: {
         Row: {
           category: string
-          created_at: string | null
+          created_at: string
           description: string | null
           difficulty: string
           duration_minutes: number | null
@@ -123,7 +156,7 @@ export type Database = {
         }
         Insert: {
           category: string
-          created_at?: string | null
+          created_at?: string
           description?: string | null
           difficulty: string
           duration_minutes?: number | null
@@ -137,7 +170,7 @@ export type Database = {
         }
         Update: {
           category?: string
-          created_at?: string | null
+          created_at?: string
           description?: string | null
           difficulty?: string
           duration_minutes?: number | null
@@ -154,7 +187,7 @@ export type Database = {
       messages: {
         Row: {
           content: string
-          created_at: string | null
+          created_at: string
           id: string
           read_at: string | null
           receiver_id: string
@@ -162,7 +195,7 @@ export type Database = {
         }
         Insert: {
           content: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           read_at?: string | null
           receiver_id: string
@@ -170,7 +203,7 @@ export type Database = {
         }
         Update: {
           content?: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           read_at?: string | null
           receiver_id?: string
@@ -196,7 +229,7 @@ export type Database = {
       notifications: {
         Row: {
           body: string
-          created_at: string | null
+          created_at: string
           id: string
           read: boolean | null
           title: string
@@ -205,7 +238,7 @@ export type Database = {
         }
         Insert: {
           body: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           read?: boolean | null
           title: string
@@ -214,7 +247,7 @@ export type Database = {
         }
         Update: {
           body?: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           read?: boolean | null
           title?: string
@@ -239,7 +272,7 @@ export type Database = {
           avg_accuracy: number | null
           claim_code: string | null
           condition: string | null
-          created_at: string | null
+          created_at: string
           current_streak: number | null
           email: string
           enrolled_date: string | null
@@ -256,7 +289,7 @@ export type Database = {
           therapist_id: string | null
           therapist_messages_enabled: boolean
           total_sessions: number | null
-          updated_at: string | null
+          updated_at: string
           user_id: string | null
           voice_guidance_enabled: boolean
           weekly_reports_enabled: boolean
@@ -268,7 +301,7 @@ export type Database = {
           avg_accuracy?: number | null
           claim_code?: string | null
           condition?: string | null
-          created_at?: string | null
+          created_at?: string
           current_streak?: number | null
           email: string
           enrolled_date?: string | null
@@ -285,7 +318,7 @@ export type Database = {
           therapist_id?: string | null
           therapist_messages_enabled?: boolean
           total_sessions?: number | null
-          updated_at?: string | null
+          updated_at?: string
           user_id?: string | null
           voice_guidance_enabled?: boolean
           weekly_reports_enabled?: boolean
@@ -297,7 +330,7 @@ export type Database = {
           avg_accuracy?: number | null
           claim_code?: string | null
           condition?: string | null
-          created_at?: string | null
+          created_at?: string
           current_streak?: number | null
           email?: string
           enrolled_date?: string | null
@@ -314,7 +347,7 @@ export type Database = {
           therapist_id?: string | null
           therapist_messages_enabled?: boolean
           total_sessions?: number | null
-          updated_at?: string | null
+          updated_at?: string
           user_id?: string | null
           voice_guidance_enabled?: boolean
           weekly_reports_enabled?: boolean
@@ -400,7 +433,7 @@ export type Database = {
         Row: {
           adherence_percent: number | null
           balance_score: number | null
-          created_at: string | null
+          created_at: string
           date: string
           id: string
           patient_id: string
@@ -410,7 +443,7 @@ export type Database = {
         Insert: {
           adherence_percent?: number | null
           balance_score?: number | null
-          created_at?: string | null
+          created_at?: string
           date?: string
           id?: string
           patient_id: string
@@ -420,7 +453,7 @@ export type Database = {
         Update: {
           adherence_percent?: number | null
           balance_score?: number | null
-          created_at?: string | null
+          created_at?: string
           date?: string
           id?: string
           patient_id?: string
@@ -440,7 +473,7 @@ export type Database = {
       session_logs: {
         Row: {
           accuracy_score: number | null
-          created_at: string | null
+          created_at: string
           exercise_id: string
           id: string
           notes: string | null
@@ -450,7 +483,7 @@ export type Database = {
         }
         Insert: {
           accuracy_score?: number | null
-          created_at?: string | null
+          created_at?: string
           exercise_id: string
           id?: string
           notes?: string | null
@@ -460,7 +493,7 @@ export type Database = {
         }
         Update: {
           accuracy_score?: number | null
-          created_at?: string | null
+          created_at?: string
           exercise_id?: string
           id?: string
           notes?: string | null
@@ -487,7 +520,7 @@ export type Database = {
       }
       session_notes: {
         Row: {
-          created_at: string | null
+          created_at: string
           id: string
           note: string
           patient_id: string
@@ -495,7 +528,7 @@ export type Database = {
           therapist_id: string
         }
         Insert: {
-          created_at?: string | null
+          created_at?: string
           id?: string
           note: string
           patient_id: string
@@ -503,7 +536,7 @@ export type Database = {
           therapist_id: string
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
           id?: string
           note?: string
           patient_id?: string
@@ -537,7 +570,7 @@ export type Database = {
       sessions: {
         Row: {
           completed_at: string | null
-          created_at: string | null
+          created_at: string
           duration_seconds: number | null
           exercise_id: string | null
           id: string
@@ -546,11 +579,11 @@ export type Database = {
           plan_id: string | null
           reps_completed: number | null
           started_at: string | null
-          status: string | null
+          status: string
         }
         Insert: {
           completed_at?: string | null
-          created_at?: string | null
+          created_at?: string
           duration_seconds?: number | null
           exercise_id?: string | null
           id?: string
@@ -559,11 +592,11 @@ export type Database = {
           plan_id?: string | null
           reps_completed?: number | null
           started_at?: string | null
-          status?: string | null
+          status?: string
         }
         Update: {
           completed_at?: string | null
-          created_at?: string | null
+          created_at?: string
           duration_seconds?: number | null
           exercise_id?: string | null
           id?: string
@@ -572,7 +605,7 @@ export type Database = {
           plan_id?: string | null
           reps_completed?: number | null
           started_at?: string | null
-          status?: string | null
+          status?: string
         }
         Relationships: [
           {
@@ -602,53 +635,65 @@ export type Database = {
         Row: {
           avatar_url: string | null
           clinic_name: string | null
-          created_at: string | null
+          created_at: string
           date_format: string
-          email_alerts: boolean | null
+          deactivated_at: string | null
+          email_alerts: boolean
           id: string
-          in_app_alerts: boolean | null
+          in_app_alerts: boolean
           is_active: boolean
           license_number: string | null
           name: string
           session_reminders_enabled: boolean
           time_format: string
-          updated_at: string | null
+          updated_at: string
           user_id: string
-          weekly_summary: boolean | null
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          weekly_summary: boolean
         }
         Insert: {
           avatar_url?: string | null
           clinic_name?: string | null
-          created_at?: string | null
+          created_at?: string
           date_format?: string
-          email_alerts?: boolean | null
+          deactivated_at?: string | null
+          email_alerts?: boolean
           id?: string
-          in_app_alerts?: boolean | null
+          in_app_alerts?: boolean
           is_active?: boolean
           license_number?: string | null
           name: string
           session_reminders_enabled?: boolean
           time_format?: string
-          updated_at?: string | null
+          updated_at?: string
           user_id: string
-          weekly_summary?: boolean | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          weekly_summary?: boolean
         }
         Update: {
           avatar_url?: string | null
           clinic_name?: string | null
-          created_at?: string | null
+          created_at?: string
           date_format?: string
-          email_alerts?: boolean | null
+          deactivated_at?: string | null
+          email_alerts?: boolean
           id?: string
-          in_app_alerts?: boolean | null
+          in_app_alerts?: boolean
           is_active?: boolean
           license_number?: string | null
           name?: string
           session_reminders_enabled?: boolean
           time_format?: string
-          updated_at?: string | null
+          updated_at?: string
           user_id?: string
-          weekly_summary?: boolean | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          weekly_summary?: boolean
         }
         Relationships: [
           {
@@ -658,11 +703,18 @@ export type Database = {
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "therapist_profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
         ]
       }
       users: {
         Row: {
-          created_at: string | null
+          created_at: string
           email: string
           full_name: string | null
           id: string
@@ -670,15 +722,15 @@ export type Database = {
           role_claimed: boolean
         }
         Insert: {
-          created_at?: string | null
+          created_at?: string
           email: string
           full_name?: string | null
           id: string
-          role: string
+          role?: string
           role_claimed?: boolean
         }
         Update: {
-          created_at?: string | null
+          created_at?: string
           email?: string
           full_name?: string | null
           id?: string
@@ -692,6 +744,67 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _audit: {
+        Args: {
+          p_action: string
+          p_details: Json
+          p_target_id: string
+          p_target_type: string
+        }
+        Returns: undefined
+      }
+      admin_assign_patient: {
+        Args: { p_patient_id: string; p_therapist_id: string }
+        Returns: undefined
+      }
+      admin_list_patients: {
+        Args: never
+        Returns: {
+          enrolled_date: string
+          has_account: boolean
+          id: string
+          last_session: string
+          name: string
+          status: string
+          therapist_id: string
+          therapist_name: string
+        }[]
+      }
+      admin_list_users: {
+        Args: never
+        Returns: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          is_active: boolean
+          last_sign_in_at: string
+          role: string
+          therapist_profile_id: string
+          verification_status: string
+        }[]
+      }
+      admin_message_stats: { Args: never; Returns: Json }
+      admin_overview: { Args: { p_stuck_after?: string }; Returns: Json }
+      admin_provision_therapist: {
+        Args: {
+          p_clinic_name?: string
+          p_license_number?: string
+          p_name: string
+          p_user_id: string
+          p_verify?: boolean
+        }
+        Returns: string
+      }
+      admin_set_therapist_active: {
+        Args: { p_active: boolean; p_reason?: string; p_therapist_id: string }
+        Returns: undefined
+      }
+      admin_set_therapist_verification: {
+        Args: { p_note?: string; p_status: string; p_therapist_id: string }
+        Returns: undefined
+      }
+      can_message_user: { Args: { p_other: string }; Returns: boolean }
       claim_patient_record: {
         Args: { p_code: string; p_email: string }
         Returns: string
@@ -701,6 +814,7 @@ export type Database = {
         Returns: undefined
       }
       create_missed_session_alerts: { Args: never; Returns: undefined }
+      current_therapist_id: { Args: never; Returns: string }
       get_my_therapist: {
         Args: never
         Returns: {
@@ -713,8 +827,6 @@ export type Database = {
         Args: { p_patient_id: string }
         Returns: undefined
       }
-      role_unclaimed: { Args: never; Returns: boolean }
-      stored_role: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never
