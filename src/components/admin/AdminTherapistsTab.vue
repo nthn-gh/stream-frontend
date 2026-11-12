@@ -87,20 +87,20 @@
               </div>
             </td>
             <td>
-              <AppBadge :variant="verificationBadge(row.verification).variant">
-                {{ verificationBadge(row.verification).label }}
-              </AppBadge>
-            </td>
-            <td>
-              <AppBadge v-if="row.isActive === true" variant="success">Active</AppBadge>
-              <AppBadge v-else-if="row.isActive === false" variant="neutral">Deactivated</AppBadge>
-              <AppBadge v-else variant="neutral">Unknown</AppBadge>
+              <div class="adm-badges">
+                <AppBadge :variant="verificationBadge(row.verification).variant">
+                  {{ verificationBadge(row.verification).label }}
+                </AppBadge>
+                <AppBadge v-if="row.isActive === true" variant="success">Active</AppBadge>
+                <AppBadge v-else-if="row.isActive === false" variant="neutral">Deactivated</AppBadge>
+                <AppBadge v-else variant="neutral">Account unknown</AppBadge>
+              </div>
             </td>
             <td class="adm-nowrap">{{ row.lastSignInAt ? formatDateTime(row.lastSignInAt) : 'Never' }}</td>
             <td>
               <p v-if="!row.profileId" class="adm-sub">No therapist profile</p>
               <p v-else-if="isSelf(row)" class="adm-sub">This is your own account</p>
-              <div v-else class="adm-actions">
+              <div v-else class="adm-actions therapist-actions">
                 <AppButton
                   v-if="row.verification !== 'verified'"
                   variant="primary"
@@ -221,8 +221,7 @@ const STATUS_FILTERS: StatusFilter[] = ['all', 'pending', 'verified', 'rejected'
 const COLUMNS = [
   { key: 'therapist', label: 'Therapist' },
   { key: 'clinic', label: 'Clinic and licence' },
-  { key: 'verification', label: 'Verification' },
-  { key: 'account', label: 'Account' },
+  { key: 'status', label: 'Status' },
   { key: 'lastSignIn', label: 'Last sign-in' },
   { key: 'actions', label: 'Actions' },
 ]
@@ -402,3 +401,10 @@ onMounted(() => {
   if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
 })
 </script>
+
+<style scoped>
+/* Wide enough for two small buttons per line, so a row's three actions take two lines, not three. */
+.therapist-actions {
+  min-width: 232px;
+}
+</style>

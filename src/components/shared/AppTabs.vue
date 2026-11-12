@@ -81,14 +81,19 @@ function handleKeydown(event: KeyboardEvent) {
 /* .sl-tab (stream-locked.css) is light-only and its selected colour, --color-primary on white, is
    2.77:1. These overrides use the themed tokens: the selected label is --color-primary-solid
    (4.83:1 on the light page) and --text-link in dark mode. */
+/* The baseline is an inset shadow, not a border: the tab list scrolls sideways on narrow screens,
+   and the spec's -1px tab overlap on a real border made it scroll vertically as well. */
 .app-tabs {
-  border-bottom-color: var(--border);
+  border-bottom: none;
+  box-shadow: inset 0 -1px 0 var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
 }
 .app-tabs .sl-tab {
   color: var(--text-secondary);
   white-space: nowrap;
   flex: none;
+  margin-bottom: 0;
 }
 .app-tabs .sl-tab:hover {
   background: var(--bg-hover);
@@ -101,6 +106,14 @@ function handleKeydown(event: KeyboardEvent) {
 .dark .app-tabs .sl-tab[aria-selected='true'] {
   color: var(--text-link);
   border-bottom-color: var(--text-link);
+}
+@media (max-width: 900px) {
+  .app-tabs {
+    scrollbar-width: thin;
+  }
+  .app-tabs .sl-tab {
+    padding: var(--spacing-3) var(--spacing-4);
+  }
 }
 .app-tabs .sl-tab:focus-visible {
   outline: 2px solid var(--border-focus);

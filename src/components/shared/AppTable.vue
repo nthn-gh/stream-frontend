@@ -54,12 +54,13 @@ defineProps<{
   background: var(--bg-input);
   color: var(--text-secondary);
   border-bottom-color: var(--border);
+  padding: 0 var(--spacing-4);
   white-space: nowrap;
 }
 .app-table :deep(tbody td),
 .app-table :deep(tbody th) {
   height: 64px;
-  padding: var(--spacing-2) var(--spacing-5);
+  padding: var(--spacing-2) var(--spacing-4);
   border-bottom: 1px solid var(--border);
   font-size: 14px;
   color: var(--text-primary);
@@ -70,6 +71,11 @@ defineProps<{
 .app-table :deep(tbody tr:last-child td),
 .app-table :deep(tbody tr:last-child th) {
   border-bottom: none;
+}
+/* Positioned so visually hidden (absolutely positioned) labels inside cells are clipped by the
+   scroll container instead of stretching the page sideways. */
+.sl-table-scroll {
+  position: relative;
 }
 .sl-table-scroll:focus-visible {
   outline: 2px solid var(--border-focus);
