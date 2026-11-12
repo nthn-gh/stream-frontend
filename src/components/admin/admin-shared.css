@@ -1,0 +1,219 @@
+/* Layout pieces shared by the Administration tabs (prefix adm-). Spacing is on the 8px grid
+   (--spacing-*), colours are the themed tokens from main.css so light and dark both work. */
+
+.adm-section + .adm-section {
+  margin-top: var(--spacing-8);
+}
+.adm-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin-bottom: var(--spacing-4);
+}
+.adm-section__title {
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.adm-note {
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+  color: var(--text-secondary);
+}
+
+.adm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: var(--spacing-6);
+}
+
+/* ---- toolbar above a table: filters on the left, actions on the right */
+.adm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-4);
+}
+.adm-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-4);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.adm-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+.adm-field--grow {
+  flex: 1 1 240px;
+  max-width: 400px;
+}
+.adm-field__label {
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+}
+.adm-input {
+  height: 40px;
+  padding: 0 var(--spacing-3);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.adm-input:focus {
+  background: var(--bg-card);
+}
+.adm-select {
+  min-width: 176px;
+  border-color: var(--border);
+}
+.adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 40px;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.adm-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary-solid);
+}
+
+.adm-count {
+  margin-bottom: var(--spacing-2);
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+  color: var(--text-secondary);
+}
+
+/* ---- states */
+.adm-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+}
+.adm-banner--error {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+.adm-banner--warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+.adm-banner--info {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+.adm-banner + * {
+  margin-top: var(--spacing-4);
+}
+
+.adm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-12) var(--spacing-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--bg-card);
+  text-align: center;
+}
+.adm-empty__icon {
+  color: var(--text-muted);
+}
+.adm-empty__title {
+  font-size: var(--font-size-base);
+  line-height: 24px;
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.adm-empty__text {
+  max-width: 480px;
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+  color: var(--text-secondary);
+}
+.adm-empty .app-button {
+  margin-top: var(--spacing-2);
+}
+
+.adm-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--bg-card);
+}
+.adm-loading .sl-skeleton {
+  background: var(--border);
+}
+
+/* ---- table cells */
+.adm-person {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+.adm-person__name {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.adm-sub {
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.adm-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+}
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+.adm-nowrap {
+  white-space: nowrap;
+}
+
+/* ---- pagination */
+.adm-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-4);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+.adm-pagination__buttons {
+  display: flex;
+  gap: var(--spacing-2);
+}

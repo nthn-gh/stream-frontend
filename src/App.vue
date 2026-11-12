@@ -3,6 +3,7 @@ import { RouterView, useRoute } from 'vue-router'
 import { computed, onMounted } from 'vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import AppHeader from './components/layout/AppHeader.vue'
+import AppToast from './components/shared/AppToast.vue'
 import { useTheme } from './composables/useTheme'
 
 const route = useRoute()
@@ -34,6 +35,8 @@ onMounted(() => {
     </div>
   </div>
   <RouterView v-else />
+  <!-- App-wide toast region (see composables/useToast.ts). -->
+  <AppToast />
 </template>
 
 <style scoped>
