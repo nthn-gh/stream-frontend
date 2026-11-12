@@ -281,6 +281,7 @@ import { ref, reactive, watch } from 'vue'
 import { UserPlus, X, CheckCircle, AlertCircle } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useAuthStore } from '@/stores/authStore'
+import { useToast } from '@/composables/useToast'
 
 interface Props {
   isOpen: boolean
@@ -296,6 +297,7 @@ const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const authStore = useAuthStore()
+const toast = useToast()
 const isSubmitting = ref(false)
 const isSuccess = ref(false)
 const successEmail = ref('')
@@ -409,7 +411,9 @@ const handleSubmit = async () => {
   try {
     if (!validateForm()) return
 
-    const therapistId = props.therapistId || authStore.therapistProfile?.id
+    // Always the caller's own therapist_profiles.id: the database rejects any other value, so the
+    // `therapistId` prop is not trusted for the insert.
+    const therapistId = authStore.therapistProfile?.id
     if (!therapistId) {
       throw new Error('Therapist profile is not loaded.')
     }
@@ -430,10 +434,8 @@ const handleSubmit = async () => {
         condition: form.condition.trim(),
         status: 'active',
         enrolled_date: new Date().toISOString().split('T')[0],
-        adherence_rate: 0,
-        total_sessions: 0,
-        avg_accuracy: 0,
-        current_streak: 0,
+        // adherence_rate, total_sessions, avg_accuracy and current_streak are not sent: they are
+        // maintained by the database and are not client-writable (sending them fails the insert).
       })
       .select()
       .single()
@@ -446,7 +448,7 @@ const handleSubmit = async () => {
     emit('patientAdded', patientData.id)
   } catch (error: any) {
     console.error('Error creating patient:', error)
-    alert(`Failed to create patient: ${error.message}`)
+    toast.error(`The patient could not be added. ${error.message}`)
   } finally {
     isSubmitting.value = false
   }

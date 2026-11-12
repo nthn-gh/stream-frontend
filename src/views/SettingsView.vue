@@ -57,21 +57,43 @@
                   <input v-model="profileForm.name" type="text" class="form-input" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Email</label>
-                  <input v-model="profileForm.email" type="email" class="form-input" />
+                  <label class="form-label" for="settings-email">Email</label>
+                  <input
+                    id="settings-email"
+                    :value="user?.email ?? ''"
+                    type="email"
+                    class="form-input form-input--readonly"
+                    readonly
+                    aria-describedby="settings-email-note"
+                  />
+                  <p id="settings-email-note" class="form-note">Your sign-in email cannot be changed here.</p>
                 </div>
               </div>
 
               <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">License Number</label>
-                  <input v-model="profileForm.license" type="text" class="form-input" />
+                <div v-if="therapistProfile" class="form-group">
+                  <label class="form-label" for="settings-license">License Number</label>
+                  <input
+                    id="settings-license"
+                    :value="therapistProfile.license_number || 'Not on file'"
+                    type="text"
+                    class="form-input form-input--readonly"
+                    readonly
+                    aria-describedby="settings-license-note"
+                  />
+                  <p id="settings-license-note" class="form-note">
+                    Your license number is managed by an administrator. Contact them if it needs to change.
+                  </p>
                 </div>
+                <p v-else class="form-note">
+                  Administrator accounts have no therapist profile, so there is nothing to edit here. You can
+                  change your password under Security.
+                </p>
               </div>
 
               <div class="form-actions">
                 <AppButton variant="secondary" class="btn-ghost" @click="resetProfileForm">Cancel</AppButton>
-                <AppButton variant="primary" :disabled="isSaving" @click="saveProfile">
+                <AppButton variant="primary" :disabled="isSaving || !therapistProfile" @click="saveProfile">
                   {{ isSaving ? 'Saving...' : 'Save Changes' }}
                 </AppButton>
               </div>
@@ -235,10 +257,12 @@ import AppCard from '@/components/shared/AppCard.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { useTheme, type Theme } from '@/composables/useTheme'
+import { useToast } from '@/composables/useToast'
 
 const authStore = useAuthStore()
 const { therapistProfile, user } = storeToRefs(authStore)
 const { theme, setTheme } = useTheme()
+const toast = useToast()
 
 const activeTab = ref('profile')
 const isSaving = ref(false)
@@ -251,10 +275,10 @@ const tabs = [
   { key: 'preferences', label: 'Preferences' },
 ]
 
+// Only the name is editable here. Email is the sign-in identity and license_number is
+// admin-only in the database, so both are shown read-only straight from the store.
 const profileForm = ref({
   name: therapistProfile.value?.name || '',
-  email: user.value?.email || '',
-  license: 'PT-12345',
 })
 
 const securityForm = ref({
@@ -303,7 +327,6 @@ const saveProfile = async () => {
   try {
     const result = await authStore.updateProfile({
       name: profileForm.value.name,
-      license_number: profileForm.value.license,
     })
 
     if (!result.success) {
@@ -313,7 +336,7 @@ const saveProfile = async () => {
     showSuccess('Profile updated successfully!')
   } catch (error) {
     console.error('Error updating profile:', error)
-    alert('Failed to update profile. Please try again.')
+    toast.error('Failed to update profile. Please try again.')
   } finally {
     isSaving.value = false
   }
@@ -322,17 +345,17 @@ const saveProfile = async () => {
 const updatePassword = async () => {
   // Validate passwords
   if (!securityForm.value.currentPassword || !securityForm.value.newPassword) {
-    alert('Please fill in all password fields')
+    toast.error('Please fill in all password fields')
     return
   }
 
   if (securityForm.value.newPassword !== securityForm.value.confirmPassword) {
-    alert('New passwords do not match')
+    toast.error('New passwords do not match')
     return
   }
 
   if (securityForm.value.newPassword.length < 8) {
-    alert('Password must be at least 8 characters long')
+    toast.error('Password must be at least 8 characters long')
     return
   }
 
@@ -358,7 +381,7 @@ const updatePassword = async () => {
     showSuccess('Password updated successfully!')
   } catch (error) {
     console.error('Error updating password:', error)
-    alert('Failed to update password. Please check your current password and try again.')
+    toast.error('Failed to update password. Please check your current password and try again.')
   } finally {
     isSaving.value = false
   }
@@ -381,7 +404,7 @@ const saveNotifications = async () => {
     showSuccess('Notification preferences saved!')
   } catch (error) {
     console.error('Error updating notifications:', error)
-    alert('Failed to update notification preferences. Please try again.')
+    toast.error('Failed to update notification preferences. Please try again.')
   } finally {
     isSaving.value = false
   }
@@ -406,7 +429,7 @@ const savePreferences = async () => {
     showSuccess('Display preferences saved!')
   } catch (error) {
     console.error('Error updating preferences:', error)
-    alert('Failed to update preferences. Please try again.')
+    toast.error('Failed to update preferences. Please try again.')
   } finally {
     isSaving.value = false
   }
@@ -415,8 +438,6 @@ const savePreferences = async () => {
 const resetProfileForm = () => {
   profileForm.value = {
     name: therapistProfile.value?.name || '',
-    email: user.value?.email || '',
-    license: 'PT-12345',
   }
 }
 
@@ -560,6 +581,18 @@ const resetSecurityForm = () => {
 .form-input:focus,
 .form-textarea:focus {
   border-color: var(--border-focus);
+}
+
+.form-input--readonly {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.form-note {
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  color: var(--text-muted);
 }
 
 .form-textarea {

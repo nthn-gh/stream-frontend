@@ -3,19 +3,32 @@ import { computed, ref } from 'vue'
 import { supabase } from '@/services/supabase'
 import type { TherapistProfile, TherapistProfileUpdate, User } from '@/types'
 
-type AllowedProfileUpdates = Pick<
-  TherapistProfileUpdate,
-  | 'avatar_url'
-  | 'clinic_name'
-  | 'date_format'
-  | 'email_alerts'
-  | 'in_app_alerts'
-  | 'license_number'
-  | 'name'
-  | 'session_reminders_enabled'
-  | 'time_format'
-  | 'weekly_summary'
->
+// The therapist_profiles columns a therapist may update on their own row (the database grants
+// UPDATE on exactly these plus updated_at). license_number, is_active and verification_* are
+// admin-only: sending any of them makes the whole update fail with 42501.
+const PROFILE_UPDATE_COLUMNS = [
+  'avatar_url',
+  'clinic_name',
+  'date_format',
+  'email_alerts',
+  'in_app_alerts',
+  'name',
+  'session_reminders_enabled',
+  'time_format',
+  'weekly_summary',
+] as const
+
+type AllowedProfileUpdates = Pick<TherapistProfileUpdate, (typeof PROFILE_UPDATE_COLUMNS)[number]>
+
+/** Copies only the allowed columns, so a stray key from a caller can never reach the database. */
+function pickAllowedProfileUpdates(updates: AllowedProfileUpdates): AllowedProfileUpdates {
+  const allowed: Record<string, unknown> = {}
+  const source: Record<string, unknown> = updates
+  for (const column of PROFILE_UPDATE_COLUMNS) {
+    if (source[column] !== undefined) allowed[column] = source[column]
+  }
+  return allowed as AllowedProfileUpdates
+}
 
 /**
  * What the signed-in therapist is allowed to do, read from their own therapist_profiles row.
@@ -171,23 +184,11 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const payload: AllowedProfileUpdates & { updated_at: string } = {
-        ...updates,
+        ...pickAllowedProfileUpdates(updates),
         updated_at: new Date().toISOString(),
       }
 
-      const { error: userUpdateError } = await supabase
-        .from('users')
-        .update({
-          full_name: updates.name ?? therapistProfile.value.name,
-        })
-        .eq('id', user.value.id)
-        .select('id')
-        .single()
-
-      if (userUpdateError) {
-        throw userUpdateError
-      }
-
+      // Profile first: if it is refused, users.full_name is left alone and the two names stay in step.
       const { data, error: updateError } = await supabase
         .from('therapist_profiles')
         .update(payload)
@@ -197,6 +198,20 @@ export const useAuthStore = defineStore('auth', () => {
 
       if (updateError) {
         throw updateError
+      }
+
+      // users.full_name is the only client-writable column of public.users.
+      if (payload.name !== undefined && payload.name !== user.value.full_name) {
+        const { error: userUpdateError } = await supabase
+          .from('users')
+          .update({ full_name: payload.name })
+          .eq('id', user.value.id)
+          .select('id')
+          .single()
+
+        if (userUpdateError) {
+          throw userUpdateError
+        }
       }
 
       therapistProfile.value = data as TherapistProfile

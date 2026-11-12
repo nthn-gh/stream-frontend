@@ -130,17 +130,9 @@ export const useExerciseStore = defineStore('exercise', () => {
         throw new Error('Select at least one exercise before creating a plan.')
       }
 
-      const { error: patientScopeError } = await supabase
-        .from('patients')
-        .update({
-          therapist_id: therapistId,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', planData.patient_id)
-
-      if (patientScopeError) {
-        throw patientScopeError
-      }
+      // The patient's therapist_id is not touched here: assignment is an admin action
+      // (admin_assign_patient) and therapists cannot update patient rows. The plan insert below is
+      // only allowed by the database when the patient is already assigned to this therapist.
 
       console.info('[exerciseStore] Assigning plan to patient', {
         patientId: planData.patient_id,
