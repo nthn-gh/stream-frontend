@@ -6,6 +6,9 @@
       <template #overview>
         <AdminOverviewTab v-if="visited.has('overview')" />
       </template>
+      <template #therapists>
+        <AdminTherapistsTab v-if="visited.has('therapists')" />
+      </template>
     </AppTabs>
   </div>
 </template>
@@ -17,9 +20,13 @@ import { useAdminStore } from '@/stores/adminStore'
 import AppTabs from '@/components/shared/AppTabs.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AdminOverviewTab from '@/components/admin/AdminOverviewTab.vue'
+import AdminTherapistsTab from '@/components/admin/AdminTherapistsTab.vue'
 import '@/components/admin/admin-shared.css'
 
-const TABS = [{ value: 'overview', label: 'Overview' }]
+const TABS = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'therapists', label: 'Therapists' },
+]
 
 const route = useRoute()
 const router = useRouter()
