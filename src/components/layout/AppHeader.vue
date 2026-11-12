@@ -1,7 +1,9 @@
 <template>
   <header class="app-header">
     <div class="header-center">
-      <div class="search-bar">
+      <!-- Patient search and alerts are therapist tools: admins and therapists who are not yet
+           verified and active have no patient pages to send them to. -->
+      <div v-if="showTherapistTools" class="search-bar">
         <AppIcon :icon="Search" size="sm" class="search-icon" />
         <input 
           v-model="searchQuery" 
@@ -17,7 +19,7 @@
         <div class="header-date">{{ today }}</div>
         <div class="header-time">{{ currentTime }}</div>
       </div>
-      <button class="icon-btn" aria-label="Notifications" @click="$router.push('/alerts')">
+      <button v-if="showTherapistTools" class="icon-btn" aria-label="Notifications" @click="$router.push('/alerts')">
         <AppIcon :icon="Bell" size="lg" />
         <span v-if="unreadCount > 0" class="notification-dot"></span>
       </button>
@@ -38,7 +40,8 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 const router = useRouter()
 const authStore = useAuthStore()
 const alertStore = useAlertStore()
-const { therapistProfile, user } = storeToRefs(authStore)
+const { therapistProfile, user, isAdmin, therapistAccess } = storeToRefs(authStore)
+const showTherapistTools = computed(() => !isAdmin.value && therapistAccess.value === 'active')
 const { unreadCount } = storeToRefs(alertStore)
 
 const searchQuery = ref('')

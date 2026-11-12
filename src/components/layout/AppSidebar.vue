@@ -8,41 +8,53 @@
 
     <!-- Nav -->
     <nav class="sidebar-nav">
-      <div class="nav-section-label">MAIN MENU</div>
-      <router-link to="/dashboard" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="LayoutDashboard" />
-        <span>Dashboard</span>
-      </router-link>
-      <router-link to="/patients" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="Users" />
-        <span>Patients</span>
-      </router-link>
+      <!-- Therapist pages: hidden from admins (no therapist profile, so they would be empty) and from
+           therapists who are not verified and active (the router sends those to Account status). -->
+      <template v-if="showTherapistNav">
+        <div class="nav-section-label">MAIN MENU</div>
+        <router-link to="/dashboard" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="LayoutDashboard" />
+          <span>Dashboard</span>
+        </router-link>
+        <router-link to="/patients" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="Users" />
+          <span>Patients</span>
+        </router-link>
 
-      <div class="nav-section-label" style="margin-top: var(--spacing-4)">MANAGEMENT</div>
-      <router-link to="/assign-exercise" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="ClipboardCheck" />
-        <span>Assign Exercise</span>
-      </router-link>
-      <router-link to="/alerts" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="Bell" />
-        <span>Alerts</span>
-        <span v-if="unreadCount > 0" class="nav-badge">{{ unreadCount }}</span>
-      </router-link>
-      <router-link to="/messages" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="MessageSquare" />
-        <span>Messages</span>
-        <span v-if="unreadMessageCount > 0" class="nav-badge">{{ unreadMessageCount }}</span>
-      </router-link>
-      <router-link to="/reports" class="nav-item" active-class="nav-item--active">
-        <AppIcon :icon="FileText" />
-        <span>Reports</span>
-      </router-link>
+        <div class="nav-section-label" style="margin-top: var(--spacing-4)">MANAGEMENT</div>
+        <router-link to="/assign-exercise" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="ClipboardCheck" />
+          <span>Assign Exercise</span>
+        </router-link>
+        <router-link to="/alerts" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="Bell" />
+          <span>Alerts</span>
+          <span v-if="unreadCount > 0" class="nav-badge">{{ unreadCount }}</span>
+        </router-link>
+        <router-link to="/messages" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="MessageSquare" />
+          <span>Messages</span>
+          <span v-if="unreadMessageCount > 0" class="nav-badge">{{ unreadMessageCount }}</span>
+        </router-link>
+        <router-link to="/reports" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="FileText" />
+          <span>Reports</span>
+        </router-link>
+      </template>
 
-      <template v-if="user?.role === 'admin'">
-        <div class="nav-section-label" style="margin-top: var(--spacing-4)">ADMINISTRATION</div>
+      <template v-else-if="isAdmin">
+        <div class="nav-section-label">ADMINISTRATION</div>
         <router-link to="/admin" class="nav-item" active-class="nav-item--active">
           <AppIcon :icon="ShieldCheck" />
-          <span>Admin Panel</span>
+          <span>Administration</span>
+        </router-link>
+      </template>
+
+      <template v-else>
+        <div class="nav-section-label">ACCOUNT</div>
+        <router-link to="/account-status" class="nav-item" active-class="nav-item--active">
+          <AppIcon :icon="ShieldCheck" />
+          <span>Account status</span>
         </router-link>
       </template>
 
@@ -84,7 +96,8 @@ const authStore = useAuthStore()
 const alertStore = useAlertStore()
 const messageStore = useMessageStore()
 const patientStore = usePatientStore()
-const { therapistProfile, user } = storeToRefs(authStore)
+const { therapistProfile, user, isAdmin, therapistAccess } = storeToRefs(authStore)
+const showTherapistNav = computed(() => !isAdmin.value && therapistAccess.value === 'active')
 const { unreadCount } = storeToRefs(alertStore)
 const { patients } = storeToRefs(patientStore)
 

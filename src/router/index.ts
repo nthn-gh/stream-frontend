@@ -15,10 +15,15 @@ const router = createRouter({
       meta: { requiresAuth: false },
     },
     {
+      // Therapist accounts are created by an administrator (invite-only). Old links land on sign-in.
       path: '/register',
-      name: 'register',
-      component: () => import('@/views/RegisterView.vue'),
-      meta: { requiresAuth: false },
+      redirect: '/login',
+    },
+    {
+      path: '/account-status',
+      name: 'account-status',
+      component: () => import('@/views/AccountStatusView.vue'),
+      meta: { requiresAuth: true, allowRestricted: true },
     },
     {
       path: '/dashboard',
@@ -66,7 +71,7 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: () => import('@/views/SettingsView.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, allowRestricted: true, allowAdmin: true },
     },
     {
       path: '/admin',
@@ -77,6 +82,12 @@ const router = createRouter({
   ],
 })
 
+// Route meta used below:
+//   requiresAdmin    only role 'admin' may enter
+//   allowAdmin       a therapist page an admin may also open (everything else sends admins to /admin,
+//                    because the therapist pages are empty for an account with no therapist profile)
+//   allowRestricted  open to a therapist who is pending, rejected or deactivated
+// This is navigation, not security: the database checks every read and write again.
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
@@ -96,13 +107,27 @@ router.beforeEach(async (to) => {
       return '/login'
     }
 
-    if (requiresAdmin && !authStore.isAdmin) {
-      return '/dashboard'
+    if (authStore.isAdmin) {
+      if (!requiresAdmin && to.meta.allowAdmin !== true) {
+        return '/admin'
+      }
+    } else {
+      if (requiresAdmin) {
+        return '/dashboard'
+      }
+
+      const restricted = authStore.therapistAccess !== 'active'
+      if (restricted && to.meta.allowRestricted !== true) {
+        return '/account-status'
+      }
+      if (!restricted && to.name === 'account-status') {
+        return '/dashboard'
+      }
     }
   }
 
   if (to.path === '/login' && authStore.isAuthenticated) {
-    return '/dashboard'
+    return authStore.homeRoute
   }
 
   return true

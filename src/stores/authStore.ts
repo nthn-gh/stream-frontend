@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { createClient } from '@supabase/supabase-js'
 import { supabase } from '@/services/supabase'
-import type { Database } from '@/services/database.types'
 import type { TherapistProfile, TherapistProfileUpdate, User } from '@/types'
 
 type AllowedProfileUpdates = Pick<
@@ -19,15 +17,12 @@ type AllowedProfileUpdates = Pick<
   | 'weekly_summary'
 >
 
-function createIsolatedSupabaseClient() {
-  return createClient<Database>(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  })
-}
+/**
+ * What the signed-in therapist is allowed to do, read from their own therapist_profiles row.
+ * The database enforces this (a therapist who is not verified and active sees no patient data);
+ * the portal only uses it to explain the situation instead of showing empty pages.
+ */
+export type TherapistAccess = 'active' | 'pending' | 'rejected' | 'deactivated'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -38,6 +33,18 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => Boolean(user.value))
   const isTherapist = computed(() => user.value?.role === 'therapist')
   const isAdmin = computed(() => user.value?.role === 'admin')
+
+  const therapistAccess = computed<TherapistAccess>(() => {
+    const profile = therapistProfile.value
+    // Admins have no therapist profile and are not subject to verification.
+    if (!profile) return 'active'
+    if (profile.is_active === false) return 'deactivated'
+    if (profile.verification_status === 'verified') return 'active'
+    return profile.verification_status === 'rejected' ? 'rejected' : 'pending'
+  })
+
+  /** Where this account lands after signing in. */
+  const homeRoute = computed(() => (isAdmin.value ? '/admin' : '/dashboard'))
 
   function clearState() {
     user.value = null
@@ -85,11 +92,9 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = userData
 
     if (userData.role === 'therapist') {
-      const profileData = await loadTherapistProfile(userId)
-      if (profileData.is_active === false) {
-        throw new Error('Account deactivated. Please contact your administrator.')
-      }
-      therapistProfile.value = profileData
+      // A pending, rejected or deactivated therapist still signs in: the database returns no
+      // patient data for them, and the router sends them to /account-status (see therapistAccess).
+      therapistProfile.value = await loadTherapistProfile(userId)
     } else {
       therapistProfile.value = null
     }
@@ -255,77 +260,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function register(
-    email: string,
-    password: string,
-    name: string,
-    clinicName: string,
-    licenseNumber?: string,
-  ) {
-    isLoading.value = true
-    error.value = null
-
-    try {
-      const isolatedClient = createIsolatedSupabaseClient()
-      const { data: authData, error: authError } = await isolatedClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            role: 'therapist',
-            name,
-          },
-        },
-      })
-
-      if (authError) {
-        throw authError
-      }
-
-      if (!authData.user) {
-        throw new Error('Registration failed. No auth user was created.')
-      }
-
-      const therapistEmail = authData.user.email ?? email
-      const authenticatedClient = authData.session ? isolatedClient : supabase
-
-      const { error: userError } = await authenticatedClient.from('users').upsert(
-        {
-          id: authData.user.id,
-          email: therapistEmail,
-          full_name: name,
-          role: 'therapist',
-        },
-        { onConflict: 'id' },
-      )
-
-      if (userError) {
-        throw userError
-      }
-
-      const { error: profileError } = await authenticatedClient.from('therapist_profiles').upsert(
-        {
-          user_id: authData.user.id,
-          name,
-          clinic_name: clinicName || null,
-          license_number: licenseNumber || null,
-        },
-        { onConflict: 'user_id' },
-      )
-
-      if (profileError) {
-        throw profileError
-      }
-
-      return { success: true as const }
-    } catch (err: any) {
-      error.value = err.message || 'Registration failed'
-      return { success: false as const, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
   return {
     user,
     therapistProfile,
@@ -334,12 +268,13 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     isTherapist,
     isAdmin,
+    therapistAccess,
+    homeRoute,
     login,
     logout,
     fetchProfile,
     updateProfile,
     changePassword,
     checkAuth,
-    register,
   }
 })

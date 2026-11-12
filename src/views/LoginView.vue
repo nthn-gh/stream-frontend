@@ -70,8 +70,7 @@
           </p>
 
           <p class="signup-link caption">
-            Don't have an account?
-            <router-link to="/register" class="link">Sign up</router-link>
+            Accounts are created by an administrator. Ask your clinic administrator for access.
           </p>
         </form>
       </div>
@@ -144,7 +143,7 @@ const handleLogin = async () => {
     const result = await authStore.login(form.email, form.password)
     
     if (result.success) {
-      router.push('/dashboard')
+      router.push(authStore.homeRoute)
     } else {
       errors.general = result.error || 'Login failed. Please check your credentials.'
     }
@@ -303,16 +302,6 @@ const handleLogin = async () => {
 .signup-link {
   text-align: center;
   color: var(--text-secondary);
-}
-
-.link {
-  color: var(--text-link);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
 }
 
 .password-toggle {
