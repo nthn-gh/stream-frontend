@@ -239,85 +239,6 @@ export const usePatientStore = defineStore('patient', () => {
     }
   }
 
-  async function updatePatientStatus(patientId: string, status: Patient['status']) {
-    isLoading.value = true
-
-    try {
-      const { data, error: updateError } = await supabase
-        .from('patients')
-        .update({ status, updated_at: new Date().toISOString() })
-        .eq('id', patientId)
-        .select()
-        .single()
-
-      if (updateError) throw updateError
-
-      // Update in local state
-      const index = patients.value.findIndex((p) => p.id === patientId)
-      if (index !== -1) {
-        patients.value[index] = data
-      }
-
-      if (selectedPatient.value?.id === patientId) {
-        selectedPatient.value = data
-      }
-
-      return { success: true }
-    } catch (err: any) {
-      error.value = err.message
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function createPatient(
-    patientData: {
-      name: string
-      email: string
-      condition: string
-      age?: number
-      stroke_type?: string
-    },
-    userId: string | null = null,
-  ) {
-    isLoading.value = true
-    error.value = null
-
-    try {
-      const { data, error: insertError } = await supabase
-        .from('patients')
-        .insert({
-          user_id: userId,
-          name: patientData.name,
-          email: patientData.email,
-          condition: patientData.condition,
-          age: patientData.age,
-          stroke_type: patientData.stroke_type || 'Unknown',
-          enrolled_date: new Date().toISOString().split('T')[0],
-          status: 'active',
-          adherence_rate: 0,
-          total_sessions: 0,
-          avg_accuracy: 0,
-          current_streak: 0,
-        })
-        .select()
-        .single()
-
-      if (insertError) throw insertError
-
-      // Add to local state
-      patients.value.push(data)
-
-      return { success: true, data }
-    } catch (err: any) {
-      error.value = err.message
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
-  }
-
   return {
     // State
     patients,
@@ -336,7 +257,5 @@ export const usePatientStore = defineStore('patient', () => {
     fetchPatientNotes,
     fetchPatientSessionLogs,
     addNote,
-    updatePatientStatus,
-    createPatient,
   }
 })
