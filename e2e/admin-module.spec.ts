@@ -222,7 +222,8 @@ test.describe.serial('administration module: manual test script', () => {
     await dialog(admin).getByLabel('Reason (optional)').fill('Left the clinic')
     await dialog(admin).getByRole('button', { name: 'Deactivate' }).click()
     await expect(row(admin, NEW_NAME)).toContainText('Deactivated')
-    expect(backend.calls.filter((c) => c.path.includes('admin_set_therapist_active')).at(-1)!.body).toEqual({ p_therapist_id: newProfileId, p_active: false, p_reason: 'Left the clinic' })
+    // The row updates optimistically, so wait for the request itself.
+    await expect.poll(() => backend.calls.filter((c) => c.path.includes('admin_set_therapist_active')).at(-1)?.body).toEqual({ p_therapist_id: newProfileId, p_active: false, p_reason: 'Left the clinic' })
   })
 
   test('17. a deactivated therapist sees the status page and no patients', async () => {
