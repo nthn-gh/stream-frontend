@@ -1,10 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const loginRequested = process.argv.some(
-  (argument, index, args) =>
-    argument === '--project=login' || (argument === '--project' && args[index + 1] === 'login'),
-)
-
 export default defineConfig({
   testDir: './e2e-live',
   outputDir: './test-results-live',
@@ -24,7 +19,8 @@ export default defineConfig({
   },
   // Playwright traces can include authorization headers, request bodies and DOM snapshots.
   // The login and authenticated projects both handle secrets, so disable traces for them.
-  projects: loginRequested
-    ? [{ name: 'login', testMatch: 'login.setup.ts', timeout: 0, use: { headless: false, trace: 'off' } }]
-    : [{ name: 'live', testMatch: 'live.spec.ts', use: { trace: 'off' } }],
+  projects: [
+    { name: 'login', testMatch: 'login.setup.ts', timeout: 0, use: { headless: false, trace: 'off' } },
+    { name: 'live', testMatch: 'live.spec.ts', use: { trace: 'off' } },
+  ],
 })
