@@ -11,6 +11,8 @@
     "type-check": "vue-tsc --build",
     "check:css": "node scripts/check-css.mjs",
     "test:e2e": "playwright test",
+    "test:live": "playwright test -c playwright.live.config.ts",
+    "live:login": "playwright test -c playwright.live.config.ts --project=login --headed",
     "lint": "run-s lint:*",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
