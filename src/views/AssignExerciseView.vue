@@ -178,7 +178,7 @@
           <div>
             <h3 class="h3">Configure Plan</h3>
             <p class="section-copy">
-              Saving writes the plan, plan exercises, compatibility `sessions`, and a best-effort `plan_updated` notification.
+              Saving assigns these exercises to the patient and sends them a notification.
             </p>
           </div>
         </div>
@@ -306,6 +306,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, X, Check } from 'lucide-vue-next'
+import { useToast } from '@/composables/useToast'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { usePatientStore } from '@/stores/patientStore'
 import { useExerciseStore } from '@/stores/exerciseStore'
@@ -320,6 +321,7 @@ const router = useRouter()
 const patientStore = usePatientStore()
 const exerciseStore = useExerciseStore()
 const authStore = useAuthStore()
+const toast = useToast()
 
 const steps = ['Select Patient', 'Choose Exercises', 'Configure Plan', 'Complete']
 const currentStep = ref(0)
@@ -559,24 +561,16 @@ async function createPlan() {
 
     createdPlanId.value = result.plan.id
     appendLog('Created the exercise plan and assigned exercises')
-    if (result.compatibilitySessionsCreated > 0) {
-      appendLog(`Created ${result.compatibilitySessionsCreated} compatibility session row(s) for the Android app`)
-    } else if (result.compatibilitySessionsWarning) {
-      appendLog(result.compatibilitySessionsWarning)
-    }
     if (result.notificationCreated) {
       appendLog('Created the patient notification')
-    } else if (result.notificationWarning) {
-      appendLog(result.notificationWarning)
+    } else {
+      toast.info('Plan saved, but the patient could not be notified.')
     }
     console.info('[AssignExerciseView] Plan created', {
       patientName: selectedPatient.value.name,
       planId: result.plan.id,
       exerciseNames: selectedExercises.value.map((exercise) => exercise.name),
-      compatibilitySessionsCreated: result.compatibilitySessionsCreated,
-      compatibilitySessionsWarning: result.compatibilitySessionsWarning,
       notificationCreated: result.notificationCreated,
-      notificationWarning: result.notificationWarning,
       therapistId: authStore.therapistProfile.id,
     })
 

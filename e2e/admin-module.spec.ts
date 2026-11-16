@@ -305,9 +305,47 @@ test.describe.serial('administration module: manual test script', () => {
     for (const column of ['adherence_rate', 'total_sessions', 'avg_accuracy', 'current_streak']) expect(post).not.toHaveProperty(column)
   })
 
-  test.fixme('24. assigning an exercise plan creates it without touching patients.therapist_id', async () => {
-    // Not automated: the plan builder needs exercise, plan and plan_exercise endpoints the mock does not model.
-    // Run step 24 of the manual script against the real project.
+  async function assignTestPlan(name: string) {
+    await nina.goto('/#/assign-exercise')
+    await nina.getByRole('button').filter({ has: nina.getByText('Test Patient 1', { exact: true }) }).click()
+    await nina.getByRole('button', { name: 'Continue to Exercises', exact: true }).click()
+    await nina.locator('.exercise-card').filter({ hasText: 'Elbow Extension' }).getByRole('checkbox').check()
+    await nina.getByRole('button', { name: 'Continue to Plan Details', exact: true }).click()
+    await nina.getByPlaceholder('Stroke Recovery Week 1').fill(name)
+    const before = backend.calls.length
+    await nina.getByRole('button', { name: 'Create Exercise Plan', exact: true }).click()
+    await expect(nina.getByRole('heading', { name: 'Plan Created Successfully', exact: true })).toBeVisible()
+    return backend.calls.slice(before)
+  }
+
+  const notificationWarning = 'Plan saved, but the patient could not be notified.'
+
+  test('24. assigning a plan writes only the plan, exercises, and allowed notification fields', async () => {
+    const name = 'Mock plan with notification'
+    const patient = backend.patients[0]!
+    const calls = await assignTestPlan(name)
+    const writes = calls.filter(({ method }) => method === 'POST' || method === 'PATCH')
+    expect(writes.map(({ path }) => path.split('?')[0])).toEqual([
+      '/rest/v1/exercise_plans', '/rest/v1/plan_exercises', '/rest/v1/notifications',
+    ])
+    expect(writes[0]?.body).toMatchObject({ name, patient_id: patient.id, therapist_id: newProfileId })
+    expect(writes[2]?.body).toEqual({
+      user_id: backend.patientUserId(patient),
+      title: 'New exercise plan assigned',
+      body: `Your therapist assigned 1 exercise in "${name}".`,
+      type: 'plan_updated',
+    })
+    await expect(nina.locator('.app-toast').getByText(notificationWarning, { exact: true })).toHaveCount(0)
+  })
+
+  test('24b. a rejected notification shows a toast and the plan stays saved', async () => {
+    backend.state.failNext = { match: '/rest/v1/notifications', code: '42501', message: 'permission denied for table notifications' }
+    const name = 'Mock plan without notification'
+    await assignTestPlan(name)
+    await expect(toast(nina)).toHaveText(notificationWarning)
+    await nina.getByRole('button', { name: 'View Patient', exact: true }).click()
+    await nina.getByRole('button', { name: 'Exercise Plans', exact: true }).click()
+    await expect(nina.getByRole('heading', { name, exact: true })).toBeVisible()
   })
 
   // ------------------------------------------------------------------ I. Keyboard

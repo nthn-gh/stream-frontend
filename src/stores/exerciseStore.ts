@@ -187,80 +187,30 @@ export const useExerciseStore = defineStore('exercise', () => {
         planId: plan.id,
       })
 
-      let compatibilitySessionsCreated = 0
-      let compatibilitySessionsWarning: string | null = null
-      const sessionRows = exercises.map((exercise) => ({
-        patient_id: planData.patient_id,
-        exercise_id: exercise.exercise_id,
-        date: planData.start_date,
-        sets_completed: 0,
-        reps_completed: 0,
-        accuracy_percent: 0,
-        duration_minutes: Math.max(1, Math.round(exercise.duration_seconds / 60)),
-        duration_seconds: exercise.duration_seconds,
-        notes: `Assigned from exercise plan "${planData.name}"`,
-        plan_id: plan.id,
-        status: 'paused' as const,
-      }))
-
-      const { error: sessionsError } = await supabase.from('sessions').insert(sessionRows)
-
-      if (sessionsError) {
-        compatibilitySessionsWarning =
-          'The plan was saved, but Android compatibility sessions were skipped because the sessions table does not allow this insert yet.'
-        console.warn('[exerciseStore] Compatibility session creation skipped', {
-          error: sessionsError,
-          planId: plan.id,
-          patientId: planData.patient_id,
-        })
-      } else {
-        compatibilitySessionsCreated = sessionRows.length
-        console.info('[exerciseStore] Created compatibility sessions', {
-          count: sessionRows.length,
-          planId: plan.id,
-        })
-      }
-
       let notificationCreated = false
-      let notificationWarning: string | null = null
-      const { data: patientRecord, error: patientLookupError } = await supabase
-        .from('patients')
-        .select('user_id')
-        .eq('id', planData.patient_id)
-        .maybeSingle()
+      try {
+        const { data: patientRecord, error: patientLookupError } = await supabase
+          .from('patients')
+          .select('user_id')
+          .eq('id', planData.patient_id)
+          .maybeSingle()
 
-      if (patientLookupError) {
-        console.warn('[exerciseStore] Unable to look up patient user for notification', {
-          error: patientLookupError,
-          patientId: planData.patient_id,
-          planId: plan.id,
-        })
-      } else if (patientRecord?.user_id) {
-        const exerciseLabel = exercises.length === 1 ? 'exercise' : 'exercises'
-        const { error: notificationError } = await supabase.from('notifications').insert({
-          user_id: patientRecord.user_id,
-          title: 'New exercise plan assigned',
-          body: `Your therapist assigned ${exercises.length} ${exerciseLabel} in "${planData.name}".`,
-          type: 'plan_updated',
-          read: false,
-        })
+        if (patientLookupError) throw patientLookupError
 
-        if (notificationError) {
-          console.warn('[exerciseStore] Unable to create plan_updated notification', {
-            error: notificationError,
-            patientId: planData.patient_id,
-            patientUserId: patientRecord.user_id,
-            planId: plan.id,
+        if (patientRecord?.user_id) {
+          const exerciseLabel = exercises.length === 1 ? 'exercise' : 'exercises'
+          const { error: notificationError } = await supabase.from('notifications').insert({
+            user_id: patientRecord.user_id,
+            title: 'New exercise plan assigned',
+            body: `Your therapist assigned ${exercises.length} ${exerciseLabel} in "${planData.name}".`,
+            type: 'plan_updated',
           })
-          notificationWarning = 'The plan was saved, but the patient notification could not be created.'
-        } else {
+
+          if (notificationError) throw notificationError
           notificationCreated = true
-          console.info('[exerciseStore] Created plan_updated notification', {
-            patientId: planData.patient_id,
-            patientUserId: patientRecord.user_id,
-            planId: plan.id,
-          })
         }
+      } catch (cause) {
+        console.warn('[exerciseStore] Unable to notify patient about the plan', { error: cause, planId: plan.id })
       }
 
       await fetchPatientPlans(planData.patient_id)
@@ -269,10 +219,7 @@ export const useExerciseStore = defineStore('exercise', () => {
       return {
         success: true as const,
         plan,
-        compatibilitySessionsCreated,
-        compatibilitySessionsWarning,
         notificationCreated,
-        notificationWarning,
       }
     } catch (err: any) {
       error.value = err.message || 'Unable to create exercise plan'

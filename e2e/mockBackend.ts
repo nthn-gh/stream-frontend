@@ -63,12 +63,16 @@ export function createBackend() {
     last_session: null,
   }))
   const audit: Array<Record<string, unknown>> = []
+  const exercises = [{ id: id(300), name: 'Elbow Extension', category: 'upper_body', difficulty: 'easy', duration_seconds: 60 }]
+  const plans: Array<Record<string, unknown>> = []
+  const planExercises: Array<Record<string, unknown>> = []
   let seq = 1000
   const state = { failNext: null as null | { match: string; code?: string; message?: string } }
 
   const userById = (uid: string | undefined) => users.find((u) => u.id === uid)
   const byProfile = (pid: string) => users.find((u) => u.therapist_profile_id === pid)
   const eligible = (u: MockUser | undefined) => !!u && u.verification_status === 'verified' && u.is_active === true
+  const patientUserId = (p: MockPatient) => p.has_account ? id(10_000 + Number(p.id.slice(-12))) : null
 
   function addAudit(actor: MockUser, action: string, targetType: string, targetId: string, details: unknown) {
     audit.unshift({ id: id(++seq), created_at: new Date().toISOString(), actor_id: actor.id, actor_email: actor.email, action, target_type: targetType, target_id: targetId, details })
@@ -101,7 +105,7 @@ export function createBackend() {
     return { id: u.therapist_profile_id, user_id: u.id, name: u.full_name, clinic_name: d.clinic_name, license_number: d.license_number, is_active: u.is_active, verification_status: u.verification_status, date_format: 'MM/DD/YYYY', time_format: '12h', email_alerts: true, in_app_alerts: true, weekly_summary: true, session_reminders_enabled: true, avatar_url: null, created_at: u.created_at, updated_at: u.created_at, deactivated_at: null, verified_at: null, verified_by: null }
   }
   function patientRow(p: MockPatient) {
-    return { id: p.id, user_id: null, therapist_id: p.therapist_id, name: p.name, email: `${p.id.slice(-4)}@test.invalid`, age: 70, condition: 'Test condition', stroke_type: null, status: p.status, enrolled_date: p.enrolled_date, last_session: p.last_session, adherence_rate: 0, total_sessions: 0, avg_accuracy: 0, current_streak: 0, avatar_url: null, claim_code: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
+    return { id: p.id, user_id: patientUserId(p), therapist_id: p.therapist_id, name: p.name, email: `${p.id.slice(-4)}@test.invalid`, age: 70, condition: 'Test condition', stroke_type: null, status: p.status, enrolled_date: p.enrolled_date, last_session: p.last_session, adherence_rate: 0, total_sessions: 0, avg_accuracy: 0, current_streak: 0, avatar_url: null, claim_code: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
   }
 
   async function handle(route: Route) {
@@ -158,7 +162,46 @@ export function createBackend() {
       if (method === 'PATCH') return pgError(route, '42501', 'permission denied')
       // Row-level security: a therapist sees only their own patients, and only when verified AND active.
       const mine = caller?.therapist_profile_id && eligible(caller) ? patients.filter((p) => p.therapist_id === caller.therapist_profile_id) : []
-      return one(mine.map(patientRow))
+      const patientId = url.searchParams.get('id')?.replace('eq.', '')
+      return one(mine.filter((p) => !patientId || p.id === patientId).map(patientRow))
+    }
+
+    if (path === '/rest/v1/exercises') return json(route, exercises)
+
+    if (path === '/rest/v1/exercise_plans') {
+      if (method === 'POST') {
+        const patient = patients.find((p) => p.id === body.patient_id)
+        if (!eligible(caller) || patient?.therapist_id !== caller?.therapist_profile_id || body.therapist_id !== caller?.therapist_profile_id) {
+          return pgError(route, '42501', 'row-level security')
+        }
+        const plan = { ...body, id: id(++seq) }
+        plans.push(plan)
+        return json(route, plan, 201)
+      }
+      const patientId = url.searchParams.get('patient_id')?.replace('eq.', '')
+      return json(route, plans.filter((plan) => plan.patient_id === patientId && plan.therapist_id === caller?.therapist_profile_id).map((plan) => ({
+        ...plan,
+        plan_exercises: planExercises.filter((entry) => entry.plan_id === plan.id).map((entry) => ({
+          ...entry, exercise: exercises.find((exercise) => exercise.id === entry.exercise_id),
+        })),
+      })))
+    }
+
+    if (path === '/rest/v1/plan_exercises' && method === 'POST' && Array.isArray(body)) {
+      planExercises.push(...body.map((exercise: Record<string, unknown>) => ({ ...exercise, id: id(++seq) })))
+      return json(route, null, 201)
+    }
+
+    if (path === '/rest/v1/sessions' && method === 'POST') {
+      return pgError(route, 'PGRST204', 'Column date was not found on sessions')
+    }
+
+    if (path === '/rest/v1/notifications' && method === 'POST') {
+      const allowed = ['user_id', 'title', 'body', 'type']
+      if (Object.keys(body).some((column) => !allowed.includes(column))) {
+        return pgError(route, '42501', 'permission denied for table notifications')
+      }
+      return json(route, null, 201)
     }
 
     if (path === '/rest/v1/admin_audit_log') {
@@ -232,8 +275,17 @@ export function createBackend() {
 
   /** A browser context signed in as `who` (a MockUser id), or signed out when null. Nothing leaves the machine. */
   async function newContext(browser: Browser, who: string | null): Promise<BrowserContext> {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] })
-    await context.route(/\.supabase\.co\//, handle)
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 800 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+      serviceWorkers: 'block',
+    })
+    await context.route('**/*', (route) => {
+      const { hostname } = new URL(route.request().url())
+      if (hostname.endsWith('.supabase.co') || hostname.endsWith('.supabase.invalid')) return handle(route)
+      if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return route.continue()
+      return route.abort()
+    })
     if (who) {
       const user = userById(who)!
       await context.addInitScript(([key, value]) => localStorage.setItem(key as string, value as string), [`sb-${REF}-auth-token`, JSON.stringify(session(user))])
@@ -241,7 +293,7 @@ export function createBackend() {
     return context
   }
 
-  return { users, patients, audit, calls, state, userById, byProfile, newContext }
+  return { users, patients, audit, calls, state, userById, byProfile, patientUserId, newContext }
 }
 
 export type Backend = ReturnType<typeof createBackend>

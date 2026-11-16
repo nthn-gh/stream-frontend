@@ -255,10 +255,13 @@ test.describe.serial('STREAM live therapist portal', () => {
       }
 
       const after = timestamp()
+      const responseOffset = recorder.count
       await therapist.getByRole('button', { name: 'Create Exercise Plan', exact: true }).click()
       await recorder.expectCall('/rest/v1/exercise_plans', after, [201])
       await recorder.expectCall('/rest/v1/plan_exercises', after, [201])
       await expect(therapist.getByRole('heading', { name: 'Plan Created Successfully' })).toBeVisible()
+      const failedCalls = recorder.since(responseOffset).filter(({ status }) => status >= 400)
+      expect(failedCalls, 'Supabase responses during plan creation').toEqual([])
       await expect(errorToasts(therapist)).toHaveCount(0)
 
       await therapist.getByRole('button', { name: 'View Patient', exact: true }).click()
