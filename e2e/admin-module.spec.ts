@@ -259,6 +259,8 @@ test.describe.serial('administration module: manual test script', () => {
     await expect(nina.getByText('Your account was not verified.')).toBeVisible()
     await admin.getByRole('button', { name: `Verify ${NEW_NAME}` }).click()
     await expect(row(admin, NEW_NAME)).toContainText('Verified')
+    await nina.getByRole('button', { name: 'Check again' }).click()
+    await expect(nina).toHaveURL(/#\/dashboard$/)
   })
 
   // ------------------------------------------------------------------ G. Audit log
@@ -306,8 +308,9 @@ test.describe.serial('administration module: manual test script', () => {
   })
 
   async function assignTestPlan(name: string) {
-    await nina.goto('/#/assign-exercise')
+    await expect(nina).toHaveURL(/#\/assign-exercise$/)
     await nina.getByRole('button').filter({ has: nina.getByText('Test Patient 1', { exact: true }) }).click()
+    await expect(nina.getByText('with a linked patient app account.', { exact: true })).toBeVisible()
     await nina.getByRole('button', { name: 'Continue to Exercises', exact: true }).click()
     await nina.locator('.exercise-card').filter({ hasText: 'Elbow Extension' }).getByRole('checkbox').check()
     await nina.getByRole('button', { name: 'Continue to Plan Details', exact: true }).click()
@@ -323,12 +326,15 @@ test.describe.serial('administration module: manual test script', () => {
   test('24. assigning a plan writes only the plan, exercises, and allowed notification fields', async () => {
     const name = 'Mock plan with notification'
     const patient = backend.patients[0]!
+    await nina.goto('/#/assign-exercise')
     const calls = await assignTestPlan(name)
     const writes = calls.filter(({ method }) => method === 'POST' || method === 'PATCH')
     expect(writes.map(({ path }) => path.split('?')[0])).toEqual([
       '/rest/v1/exercise_plans', '/rest/v1/plan_exercises', '/rest/v1/notifications',
     ])
+    expect(calls.some(({ path }) => path.split('?')[0] === '/rest/v1/sessions')).toBe(false)
     expect(writes[0]?.body).toMatchObject({ name, patient_id: patient.id, therapist_id: newProfileId })
+    expect(writes[1]?.body).toMatchObject([{ plan_id: expect.any(String), sets: 3, reps: 10 }])
     expect(writes[2]?.body).toEqual({
       user_id: backend.patientUserId(patient),
       title: 'New exercise plan assigned',
@@ -341,6 +347,7 @@ test.describe.serial('administration module: manual test script', () => {
   test('24b. a rejected notification shows a toast and the plan stays saved', async () => {
     backend.state.failNext = { match: '/rest/v1/notifications', code: '42501', message: 'permission denied for table notifications' }
     const name = 'Mock plan without notification'
+    await nina.getByRole('button', { name: 'Create Another Plan', exact: true }).click()
     await assignTestPlan(name)
     await expect(toast(nina)).toHaveText(notificationWarning)
     await nina.getByRole('button', { name: 'View Patient', exact: true }).click()
