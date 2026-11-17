@@ -43,5 +43,7 @@ __screenshots__/
 test-results/
 playwright-report/
 /e2e-live/.auth/
+/e2e-live/login-manual.mjs
+/e2e-live/login-therapist.mjs
 /test-results-live/
 /playwright-report-live/
