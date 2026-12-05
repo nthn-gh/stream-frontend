@@ -282,6 +282,10 @@
             <div v-else class="empty-card">This plan has no exercises yet.</div>
           </article>
         </div>
+        <div v-else class="empty-card">No plans assigned to this patient yet.</div>
+      </AppCard>
+    </template>
+
     <AppModal
       v-model="isStrokeTypeModalOpen"
       title="Edit stroke type"
@@ -310,10 +314,6 @@
         </AppButton>
       </template>
     </AppModal>
-
-        <div v-else class="empty-card">No plans assigned to this patient yet.</div>
-      </AppCard>
-    </template>
 
     <AppModal
       v-model="isNoteModalOpen"
@@ -369,39 +369,33 @@ import AppCard from '@/components/shared/AppCard.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
-import { useExerciseStore } from '@/stores/exerciseStore'
-import { usePatientStore } from '@/stores/patientStore'
-import { useAuthStore } from '@/stores/authStore'
-import { resolveToken } from '@/services/designTokens'
-import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
-
 import StrokeTypeFields, {
   getStrokeTypeErrors,
   isStrokeTypeCode,
   strokeTypeLabels,
   type StrokeTypeSelection,
 } from '@/components/shared/StrokeTypeFields.vue'
+import { useExerciseStore } from '@/stores/exerciseStore'
+import { usePatientStore } from '@/stores/patientStore'
+import { useAuthStore } from '@/stores/authStore'
+import { resolveToken } from '@/services/designTokens'
+import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
+
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Legend, Tooltip, Filler)
 
 const route = useRoute()
 const router = useRouter()
 const patientStore = usePatientStore()
 const exerciseStore = useExerciseStore()
+const authStore = useAuthStore()
 
 const patientId = String(route.params.id)
 const activeTab = ref<'overview' | 'sessions' | 'progress' | 'notes' | 'plans'>('overview')
 const isLoading = ref(true)
 const loadError = ref('')
 const isNoteModalOpen = ref(false)
-const authStore = useAuthStore()
 const isSavingNote = ref(false)
 const noteError = ref('')
-
-const noteForm = reactive({
-  note: '',
-  sessionId: '',
-})
-
 const isStrokeTypeModalOpen = ref(false)
 const isSavingStrokeType = ref(false)
 const strokeTypeSaveError = ref('')
@@ -409,6 +403,12 @@ const strokeTypeFormId = useId()
 const strokeTypeFields = useTemplateRef<InstanceType<typeof StrokeTypeFields>>('strokeTypeFields')
 const strokeTypeForm = reactive({ code: '' as StrokeTypeSelection, other: '' })
 const strokeTypeErrors = ref({ code: '', other: '' })
+
+const noteForm = reactive({
+  note: '',
+  sessionId: '',
+})
+
 const tabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'sessions', label: 'Sessions' },
@@ -418,12 +418,6 @@ const tabs = [
 ] as const
 
 const patient = computed(() => patientStore.selectedPatient)
-const patientSessions = computed(() => patientStore.patientSessions)
-const patientProgress = computed(() => patientStore.patientProgress)
-const patientNotes = computed(() => patientStore.patientNotes)
-const exercisePlans = computed(() => exerciseStore.exercisePlans)
-
-const orderedProgress = computed(() => [...patientProgress.value].reverse())
 const strokeTypeCode = computed(() => {
   const code = patient.value?.stroke_type_code ?? null
   return isStrokeTypeCode(code) ? code : null
@@ -433,6 +427,12 @@ const editableStrokeTypePatient = computed(() => {
   return record && record.id === route.params.id && authStore.therapistAccess === 'active'
     && record.therapist_id === authStore.therapistProfile?.id ? record : null
 })
+const patientSessions = computed(() => patientStore.patientSessions)
+const patientProgress = computed(() => patientStore.patientProgress)
+const patientNotes = computed(() => patientStore.patientNotes)
+const exercisePlans = computed(() => exerciseStore.exercisePlans)
+
+const orderedProgress = computed(() => [...patientProgress.value].reverse())
 
 const activePlanExercises = computed(() => {
   return exercisePlans.value
@@ -654,6 +654,20 @@ function formatRom(min?: number | null, max?: number | null) {
   }
 
   if (min != null && max != null) {
+    return `${min} to ${max} deg`
+  }
+
+  if (min != null) {
+    return `Min ${min} deg`
+  }
+
+  return `Max ${max} deg`
+}
+
+function orderedPlanExercises(planExercises: PlanExerciseWithExercise[]) {
+  return [...planExercises].sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+}
+
 function openStrokeTypeModal() {
   const record = editableStrokeTypePatient.value
   if (!record || isSavingStrokeType.value) return
@@ -692,20 +706,6 @@ async function saveStrokeType() {
 watch(() => route.params.id, () => {
   isStrokeTypeModalOpen.value = false
 })
-
-    return `${min} to ${max} deg`
-  }
-
-  if (min != null) {
-    return `Min ${min} deg`
-  }
-
-  return `Max ${max} deg`
-}
-
-function orderedPlanExercises(planExercises: PlanExerciseWithExercise[]) {
-  return [...planExercises].sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
-}
 
 function openNoteModal() {
   noteError.value = ''
@@ -947,19 +947,6 @@ onMounted(async () => {
   border-radius: 16px;
 }
 
-.stroke-type-value {
-  overflow-wrap: anywhere;
-}
-
-.stroke-type-edit {
-  align-self: flex-start;
-  margin-top: var(--spacing-1);
-}
-
-.stroke-type-save-error {
-  margin-top: var(--spacing-4);
-}
-
 .detail-label {
   color: var(--text-muted);
   font-size: var(--font-size-xs);
@@ -973,6 +960,19 @@ onMounted(async () => {
   color: var(--text-primary);
   font-size: var(--font-size-base);
   font-weight: 700;
+}
+
+.stroke-type-value {
+  overflow-wrap: anywhere;
+}
+
+.stroke-type-edit {
+  align-self: flex-start;
+  margin-top: var(--spacing-1);
+}
+
+.stroke-type-save-error {
+  margin-top: var(--spacing-4);
 }
 
 .chart-wrap {
