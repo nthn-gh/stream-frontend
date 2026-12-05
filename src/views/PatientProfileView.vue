@@ -268,6 +268,7 @@
 
             <div v-if="plan.plan_exercises.length" class="plan-list">
               <div v-for="entry in orderedPlanExercises(plan.plan_exercises)" :key="entry.id" class="plan-row">
+                <ExerciseDemoThumb :url="entry.exercise?.demo_url" :name="entry.exercise?.name || 'Exercise'" />
                 <div>
                   <div class="log-title">{{ entry.exercise?.name || 'Exercise' }}</div>
                   <div class="log-meta">
@@ -376,6 +377,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AssignPlanExerciseModal from '@/components/modals/AssignPlanExerciseModal.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppCard from '@/components/shared/AppCard.vue'
+import ExerciseDemoThumb from '@/components/shared/ExerciseDemoThumb.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -1021,6 +1023,16 @@ onMounted(async () => {
   border-radius: 18px;
   border: 1px solid var(--border);
   background: var(--bg-card);
+}
+
+.plan-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+.plan-row > :last-child {
+  min-width: 0;
 }
 
 .session-header {

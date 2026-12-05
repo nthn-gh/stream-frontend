@@ -143,6 +143,7 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          demo_url: string | null
           description: string | null
           difficulty: string
           duration_minutes: number | null
@@ -157,6 +158,7 @@ export type Database = {
         Insert: {
           category: string
           created_at?: string
+          demo_url?: string | null
           description?: string | null
           difficulty: string
           duration_minutes?: number | null
@@ -171,6 +173,7 @@ export type Database = {
         Update: {
           category?: string
           created_at?: string
+          demo_url?: string | null
           description?: string | null
           difficulty?: string
           duration_minutes?: number | null

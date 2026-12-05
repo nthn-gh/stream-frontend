@@ -94,7 +94,7 @@ export const useExerciseStore = defineStore('exercise', () => {
   async function fetchAssignableExercises() {
     const { data, error: fetchError } = await supabase
       .from('exercises')
-      .select('id, name')
+      .select('id, name, demo_url')
       .eq('category', 'upper_body')
       .order('name')
 
@@ -374,6 +374,7 @@ export const useExerciseStore = defineStore('exercise', () => {
                 duration_seconds,
                 target_joints,
                 video_url,
+                demo_url,
                 created_at
               )
             )

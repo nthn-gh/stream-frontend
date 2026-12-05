@@ -109,6 +109,7 @@ export interface PlanExerciseWithExercise extends PlanExercise {
     | 'target_joints'
     | 'thumbnail_url'
     | 'video_url'
+    | 'demo_url'
   > | null
 }
 

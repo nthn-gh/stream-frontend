@@ -2,6 +2,7 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppModal from '@/components/shared/AppModal.vue'
+import ExerciseDemoThumb from '@/components/shared/ExerciseDemoThumb.vue'
 import { useToast } from '@/composables/useToast'
 import { useExerciseStore } from '@/stores/exerciseStore'
 
@@ -23,6 +24,7 @@ let loadVersion = 0
 
 const ownsPlan = computed(() => plan.value?.therapist_id === props.therapistId)
 const assignedIds = computed(() => new Set(plan.value?.plan_exercises.map((entry) => entry.exercise_id)))
+const selectedExercise = computed(() => exercises.value.find((exercise) => exercise.id === form.exerciseId))
 const hasAvailableExercises = computed(() => exercises.value.some((exercise) => !assignedIds.value.has(exercise.id)))
 
 async function loadAssignment() {
@@ -128,6 +130,7 @@ async function assignExercise() {
             </option>
           </select>
           <p v-if="assignedIds.size" :id="`${formId}-assigned`" class="assignment-hint">Exercises already in this plan are disabled.</p>
+          <ExerciseDemoThumb v-if="selectedExercise" :url="selectedExercise.demo_url" :name="selectedExercise.name" size="md" />
         </div>
         <div v-if="hasAvailableExercises" class="assignment-fields">
           <div class="assignment-pair">

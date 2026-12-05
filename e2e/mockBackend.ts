@@ -78,11 +78,13 @@ export function createBackend() {
     stroke_type_other: null,
   }))
   const audit: Array<Record<string, unknown>> = []
-  const exercises = [{ id: id(300), name: 'Elbow Extension', category: 'upper_body', difficulty: 'easy', duration_seconds: 60 }]
+  const exercises: Array<{ id: string; name: string; category: string; difficulty: string; duration_seconds: number; demo_url?: string | null }> = [
+    { id: id(300), name: 'Elbow Extension', category: 'upper_body', difficulty: 'easy', duration_seconds: 60 },
+  ]
   const plans: Array<Record<string, unknown>> = []
   const planExercises: Array<Record<string, unknown>> = []
   let seq = 1000
-  const state = { failNext: null as null | { match: string; code?: string; message?: string } }
+  const state = { failNext: null as null | { match: string; code?: string; message?: string }, failDemoImages: false }
 
   const userById = (uid: string | undefined) => users.find((u) => u.id === uid)
   const byProfile = (pid: string) => users.find((u) => u.therapist_profile_id === pid)
@@ -188,6 +190,12 @@ export function createBackend() {
       const mine = caller?.therapist_profile_id && eligible(caller) ? patients.filter((p) => p.therapist_id === caller.therapist_profile_id) : []
       const patientId = url.searchParams.get('id')?.replace('eq.', '')
       return one(mine.filter((p) => !patientId || p.id === patientId).map(patientRow))
+    }
+
+    // Public bucket for exercise demos: a 1x1 transparent GIF stands in for the real file, or a 404 when asked.
+    if (path.startsWith('/storage/v1/object/public/exercise-demos/')) {
+      if (state.failDemoImages) return route.fulfill({ status: 404, headers: cors, body: 'not found' })
+      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/gif' }, body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') })
     }
 
     if (path === '/rest/v1/exercises') {
