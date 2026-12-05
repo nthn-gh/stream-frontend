@@ -304,7 +304,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Search, X, Check } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
 import AppIcon from '@/components/shared/AppIcon.vue'
@@ -317,6 +317,7 @@ import AppButton from '@/components/shared/AppButton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import type { Exercise, ExerciseDifficulty, Patient } from '@/types'
 
+const route = useRoute()
 const router = useRouter()
 const patientStore = usePatientStore()
 const exerciseStore = useExerciseStore()
@@ -485,6 +486,8 @@ async function initialize() {
   try {
     await Promise.all([patientStore.fetchPatients(), exerciseStore.fetchExercises()])
     appendLog(`Loaded ${patientStore.patients.length} patients and ${exerciseStore.library.length} exercises`)
+    const patient = patientStore.patients.find((entry) => entry.id === route.query.patientId)
+    if (patient) selectPatient(patient)
   } catch (error: any) {
     bootstrapError.value = error.message || patientStore.error || exerciseStore.error || 'Unable to load assignment data.'
   } finally {

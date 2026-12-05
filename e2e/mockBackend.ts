@@ -88,6 +88,8 @@ export function createBackend() {
   const byProfile = (pid: string) => users.find((u) => u.therapist_profile_id === pid)
   const eligible = (u: MockUser | undefined) => !!u && u.verification_status === 'verified' && u.is_active === true
   const patientUserId = (p: MockPatient) => p.has_account ? id(10_000 + Number(p.id.slice(-12))) : null
+  const plansForPatient = (patientId: string | undefined) => plans.filter((plan) => plan.patient_id === patientId)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
 
   function addAudit(actor: MockUser, action: string, targetType: string, targetId: string, details: unknown) {
     audit.unshift({ id: id(++seq), created_at: new Date().toISOString(), actor_id: actor.id, actor_email: actor.email, action, target_type: targetType, target_id: targetId, details })
@@ -188,7 +190,10 @@ export function createBackend() {
       return one(mine.filter((p) => !patientId || p.id === patientId).map(patientRow))
     }
 
-    if (path === '/rest/v1/exercises') return json(route, exercises)
+    if (path === '/rest/v1/exercises') {
+      const category = url.searchParams.get('category')?.replace('eq.', '')
+      return json(route, exercises.filter((exercise) => !category || exercise.category === category))
+    }
 
     if (path === '/rest/v1/exercise_plans') {
       if (method === 'POST') {
@@ -196,12 +201,19 @@ export function createBackend() {
         if (!eligible(caller) || patient?.therapist_id !== caller?.therapist_profile_id || body.therapist_id !== caller?.therapist_profile_id) {
           return pgError(route, '42501', 'row-level security')
         }
-        const plan = { ...body, id: id(++seq) }
+        const plan = { ...body, id: id(++seq), created_at: new Date().toISOString() }
         plans.push(plan)
         return json(route, plan, 201)
       }
       const patientId = url.searchParams.get('patient_id')?.replace('eq.', '')
-      return json(route, plans.filter((plan) => plan.patient_id === patientId && plan.therapist_id === caller?.therapist_profile_id).map((plan) => ({
+      const patient = patients.find((p) => p.id === patientId)
+      if (!patient || !eligible(caller) || patient.therapist_id !== caller?.therapist_profile_id) return one([])
+      const status = url.searchParams.get('status')?.replace('eq.', '')
+      const therapistId = url.searchParams.get('therapist_id')?.replace('eq.', '')
+      const rows = plansForPatient(patientId).filter((plan) =>
+        (!status || plan.status === status) && (!therapistId || plan.therapist_id === therapistId),
+      )
+      return one(rows.slice(0, Number(url.searchParams.get('limit') ?? rows.length)).map((plan) => ({
         ...plan,
         plan_exercises: planExercises.filter((entry) => entry.plan_id === plan.id).map((entry) => ({
           ...entry, exercise: exercises.find((exercise) => exercise.id === entry.exercise_id),
@@ -237,6 +249,32 @@ export function createBackend() {
 
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.split('/').pop()!
+      if (fn === 'assign_plan_exercise') {
+        const patient = patients.find((p) => p.id === body.p_patient_id)
+        if (!patient || !eligible(caller) || patient.therapist_id !== caller?.therapist_profile_id) {
+          return pgError(route, '42501', 'You do not have access to assign exercises to this patient.')
+        }
+        const plan = plansForPatient(patient.id).find((entry) => entry.status === 'active')
+        if (!plan) return pgError(route, 'P0002', 'This patient has no active plan. Create an exercise plan first.')
+        if (plan.therapist_id !== caller?.therapist_profile_id) return pgError(route, '42501', 'The patient’s active plan belongs to another therapist.')
+
+        const exercise = exercises.find((entry) => entry.id === body.p_exercise_id)
+        const supported = ['elbow flexion', 'elbow extension', 'shoulder flexion', 'wrist bend']
+        if (!exercise || exercise.category !== 'upper_body' || !supported.includes(exercise.name.toLowerCase())) {
+          return pgError(route, '22023', 'Choose a supported upper-limb exercise.')
+        }
+        const planEntries = planExercises.filter((entry) => entry.plan_id === plan.id)
+        if (planEntries.some((entry) => entry.exercise_id === exercise.id)) {
+          return pgError(route, '23505', 'This exercise is already assigned to the active plan.')
+        }
+        planExercises.push({
+          id: id(++seq), plan_id: plan.id, exercise_id: exercise.id, sets: body.p_sets, reps: body.p_reps,
+          rom_min_degrees: body.p_rom_min ?? null, rom_max_degrees: body.p_rom_max ?? null,
+          order: Math.max(-1, ...planEntries.map((entry) => Number(entry.order ?? -1))) + 1,
+          duration_seconds: exercise.duration_seconds, difficulty: exercise.difficulty,
+        })
+        return one([{ plan_id: plan.id, plan_name: plan.name }])
+      }
       if (fn === 'update_patient_stroke_type') {
         const patient = patients.find((p) => p.id === body.p_patient_id)
         if (!patient || !caller?.therapist_profile_id || !eligible(caller) || patient.therapist_id !== caller.therapist_profile_id) {
@@ -327,7 +365,7 @@ export function createBackend() {
     return context
   }
 
-  return { users, patients, audit, calls, state, userById, byProfile, patientUserId, newContext }
+  return { users, patients, exercises, plans, planExercises, audit, calls, state, userById, byProfile, patientUserId, newContext }
 }
 
 export type Backend = ReturnType<typeof createBackend>

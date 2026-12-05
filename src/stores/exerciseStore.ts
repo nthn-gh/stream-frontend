@@ -22,6 +22,23 @@ type PlanExerciseInput = {
   special_instructions?: string | null
 }
 
+type ActiveAssignmentInput = {
+  exerciseId: string
+  sets: number
+  reps: number
+  romMin?: number
+  romMax?: number
+}
+
+// These live catalog names correspond to the motions Android's RepCounter can track.
+// Keep the list aligned with assign_plan_exercise in the v2 migration.
+const TRACKED_UPPER_LIMB_EXERCISES = new Set([
+  'elbow flexion',
+  'elbow extension',
+  'shoulder flexion',
+  'wrist bend',
+])
+
 export const useExerciseStore = defineStore('exercise', () => {
   const library = ref<Exercise[]>([])
   const assignedPlan = ref<ExerciseAssignmentDraft[]>([])
@@ -72,6 +89,79 @@ export const useExerciseStore = defineStore('exercise', () => {
     } finally {
       isLoading.value = false
     }
+  }
+
+  async function fetchAssignableExercises() {
+    const { data, error: fetchError } = await supabase
+      .from('exercises')
+      .select('id, name')
+      .eq('category', 'upper_body')
+      .order('name')
+
+    if (fetchError) throw new Error(fetchError.message)
+    return (data ?? []).filter((exercise) => TRACKED_UPPER_LIMB_EXERCISES.has(exercise.name.toLowerCase()))
+  }
+
+  async function fetchActiveAssignmentPlan(patientId: string) {
+    // Android uses the newest created active plan even if a prior therapist authored it.
+    const { data, error: fetchError } = await supabase
+      .from('exercise_plans')
+      .select('id, name, therapist_id, plan_exercises(exercise_id)')
+      .eq('patient_id', patientId)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (fetchError) throw new Error(fetchError.message)
+    return data
+  }
+
+  async function notifyPlanUpdated(patientId: string, planId: string, title: string, body: string) {
+    try {
+      const { data: patient, error: lookupError } = await supabase
+        .from('patients')
+        .select('user_id')
+        .eq('id', patientId)
+        .maybeSingle()
+
+      if (lookupError) throw lookupError
+      if (!patient?.user_id) return false
+
+      const { error: notificationError } = await supabase.from('notifications').insert({
+        user_id: patient.user_id,
+        title,
+        body,
+        type: 'plan_updated',
+      })
+
+      if (notificationError) throw notificationError
+      return true
+    } catch (cause) {
+      console.warn('[exerciseStore] Unable to notify patient about the plan', { error: cause, planId })
+      return false
+    }
+  }
+
+  async function assignActivePlanExercise(patientId: string, input: ActiveAssignmentInput) {
+    const { data: plan, error: assignmentError } = await supabase.rpc('assign_plan_exercise', {
+      p_patient_id: patientId,
+      p_exercise_id: input.exerciseId,
+      p_sets: input.sets,
+      p_reps: input.reps,
+      p_rom_min: input.romMin,
+      p_rom_max: input.romMax,
+    }).single()
+
+    if (assignmentError) throw new Error(assignmentError.message)
+
+    const notificationCreated = await notifyPlanUpdated(
+      patientId,
+      plan.plan_id,
+      'Exercise plan updated',
+      `Your therapist added an exercise to "${plan.plan_name}".`,
+    )
+    return { planName: plan.plan_name, notificationCreated }
   }
 
   function addToPlan(
@@ -187,31 +277,13 @@ export const useExerciseStore = defineStore('exercise', () => {
         planId: plan.id,
       })
 
-      let notificationCreated = false
-      try {
-        const { data: patientRecord, error: patientLookupError } = await supabase
-          .from('patients')
-          .select('user_id')
-          .eq('id', planData.patient_id)
-          .maybeSingle()
-
-        if (patientLookupError) throw patientLookupError
-
-        if (patientRecord?.user_id) {
-          const exerciseLabel = exercises.length === 1 ? 'exercise' : 'exercises'
-          const { error: notificationError } = await supabase.from('notifications').insert({
-            user_id: patientRecord.user_id,
-            title: 'New exercise plan assigned',
-            body: `Your therapist assigned ${exercises.length} ${exerciseLabel} in "${planData.name}".`,
-            type: 'plan_updated',
-          })
-
-          if (notificationError) throw notificationError
-          notificationCreated = true
-        }
-      } catch (cause) {
-        console.warn('[exerciseStore] Unable to notify patient about the plan', { error: cause, planId: plan.id })
-      }
+      const exerciseLabel = exercises.length === 1 ? 'exercise' : 'exercises'
+      const notificationCreated = await notifyPlanUpdated(
+        planData.patient_id,
+        plan.id,
+        'New exercise plan assigned',
+        `Your therapist assigned ${exercises.length} ${exerciseLabel} in "${planData.name}".`,
+      )
 
       await fetchPatientPlans(planData.patient_id)
       clearPlan()
@@ -334,6 +406,9 @@ export const useExerciseStore = defineStore('exercise', () => {
     isLoading,
     error,
     fetchExercises,
+    fetchAssignableExercises,
+    fetchActiveAssignmentPlan,
+    assignActivePlanExercise,
     addToPlan,
     removePlanExercise,
     updatePlanExercise,

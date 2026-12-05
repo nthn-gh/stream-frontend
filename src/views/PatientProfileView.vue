@@ -7,7 +7,7 @@
     >
       <template #actions>
         <AppButton variant="secondary" @click="openNoteModal">Add Clinical Note</AppButton>
-        <AppButton variant="primary" @click="router.push(`/assign-exercise?patientId=${patientId}`)">Assign Exercise</AppButton>
+        <AppButton v-if="managedPatient" variant="primary" @click="isAssignmentOpen = true">Assign exercise</AppButton>
       </template>
     </PageHeader>
 
@@ -251,7 +251,7 @@
             <h3 class="h4">Exercise Plans</h3>
             <p class="card-copy">Real plan metadata with ROM-aware plan exercise configuration.</p>
           </div>
-          <AppButton variant="primary" @click="router.push(`/assign-exercise?patientId=${patientId}`)">Assign New</AppButton>
+          <AppButton v-if="managedPatient" variant="primary" @click="isAssignmentOpen = true">Assign exercise</AppButton>
         </div>
 
         <div v-if="exercisePlans.length" class="list-stack">
@@ -285,6 +285,15 @@
         <div v-else class="empty-card">No plans assigned to this patient yet.</div>
       </AppCard>
     </template>
+
+    <AssignPlanExerciseModal
+      v-if="managedPatient?.therapist_id"
+      v-model="isAssignmentOpen"
+      :patient-id="managedPatient.id"
+      :therapist-id="managedPatient.therapist_id"
+      @assigned="exerciseStore.fetchPatientPlans(patientId)"
+      @create-plan="openPlanWizard"
+    />
 
     <AppModal
       v-model="isStrokeTypeModalOpen"
@@ -364,6 +373,7 @@ import {
 import { computed, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
 import { useRoute, useRouter } from 'vue-router'
+import AssignPlanExerciseModal from '@/components/modals/AssignPlanExerciseModal.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import AppButton from '@/components/shared/AppButton.vue'
@@ -396,6 +406,7 @@ const loadError = ref('')
 const isNoteModalOpen = ref(false)
 const isSavingNote = ref(false)
 const noteError = ref('')
+const isAssignmentOpen = ref(false)
 const isStrokeTypeModalOpen = ref(false)
 const isSavingStrokeType = ref(false)
 const strokeTypeSaveError = ref('')
@@ -427,6 +438,7 @@ const editableStrokeTypePatient = computed(() => {
   return record && record.id === route.params.id && authStore.therapistAccess === 'active'
     && record.therapist_id === authStore.therapistProfile?.id ? record : null
 })
+const managedPatient = editableStrokeTypePatient
 const patientSessions = computed(() => patientStore.patientSessions)
 const patientProgress = computed(() => patientStore.patientProgress)
 const patientNotes = computed(() => patientStore.patientNotes)
@@ -668,6 +680,13 @@ function orderedPlanExercises(planExercises: PlanExerciseWithExercise[]) {
   return [...planExercises].sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
 }
 
+function openPlanWizard() {
+  const record = managedPatient.value
+  if (!record) return
+  isAssignmentOpen.value = false
+  void router.push({ path: '/assign-exercise', query: { patientId: record.id } })
+}
+
 function openStrokeTypeModal() {
   const record = editableStrokeTypePatient.value
   if (!record || isSavingStrokeType.value) return
@@ -704,6 +723,7 @@ async function saveStrokeType() {
 }
 
 watch(() => route.params.id, () => {
+  isAssignmentOpen.value = false
   isStrokeTypeModalOpen.value = false
 })
 

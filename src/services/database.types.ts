@@ -810,6 +810,17 @@ export type Database = {
         Args: { p_note?: string; p_status: string; p_therapist_id: string }
         Returns: undefined
       }
+      assign_plan_exercise: {
+        Args: {
+          p_exercise_id: string
+          p_patient_id: string
+          p_reps: number
+          p_rom_max?: number
+          p_rom_min?: number
+          p_sets: number
+        }
+        Returns: { plan_id: string; plan_name: string }[]
+      }
       can_message_user: { Args: { p_other: string }; Returns: boolean }
       claim_patient_record: {
         Args: { p_code: string; p_email: string }
