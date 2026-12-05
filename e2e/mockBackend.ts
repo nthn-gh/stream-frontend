@@ -29,6 +29,9 @@ export interface MockPatient {
   therapist_name: string | null
   enrolled_date: string
   last_session: string | null
+  stroke_type: string | null
+  stroke_type_code: string | null
+  stroke_type_other: string | null
 }
 
 export interface RecordedCall {
@@ -40,6 +43,15 @@ export interface RecordedCall {
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 export const IDS = { admin: id(1), vera: id(11), veraProfile: id(21), ian: id(12), ianProfile: id(22) }
 export const INVITE_PASSWORD = 'Tmp-NotReal-4821'
+
+const strokeCodes = new Set([
+  'ischemic', 'hemorrhagic_intracerebral', 'hemorrhagic_subarachnoid', 'tia', 'unknown', 'other',
+])
+
+function validStrokeTypePair(code: unknown, other: unknown) {
+  if (code === 'other') return typeof other === 'string' && other.trim().length > 0
+  return (code === null || (typeof code === 'string' && strokeCodes.has(code))) && other === null
+}
 
 export function createBackend() {
   const calls: RecordedCall[] = []
@@ -61,6 +73,9 @@ export function createBackend() {
     therapist_name: i === 1 ? 'Vera Verified' : null,
     enrolled_date: '2026-10-01',
     last_session: null,
+    stroke_type: null,
+    stroke_type_code: null,
+    stroke_type_other: null,
   }))
   const audit: Array<Record<string, unknown>> = []
   const exercises = [{ id: id(300), name: 'Elbow Extension', category: 'upper_body', difficulty: 'easy', duration_seconds: 60 }]
@@ -105,7 +120,7 @@ export function createBackend() {
     return { id: u.therapist_profile_id, user_id: u.id, name: u.full_name, clinic_name: d.clinic_name, license_number: d.license_number, is_active: u.is_active, verification_status: u.verification_status, date_format: 'MM/DD/YYYY', time_format: '12h', email_alerts: true, in_app_alerts: true, weekly_summary: true, session_reminders_enabled: true, avatar_url: null, created_at: u.created_at, updated_at: u.created_at, deactivated_at: null, verified_at: null, verified_by: null }
   }
   function patientRow(p: MockPatient) {
-    return { id: p.id, user_id: patientUserId(p), therapist_id: p.therapist_id, name: p.name, email: `${p.id.slice(-4)}@test.invalid`, age: 70, condition: 'Test condition', stroke_type: null, status: p.status, enrolled_date: p.enrolled_date, last_session: p.last_session, adherence_rate: 0, total_sessions: 0, avg_accuracy: 0, current_streak: 0, avatar_url: null, claim_code: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
+    return { id: p.id, user_id: patientUserId(p), therapist_id: p.therapist_id, name: p.name, email: `${p.id.slice(-4)}@test.invalid`, age: 70, condition: 'Test condition', stroke_type: p.stroke_type, stroke_type_code: p.stroke_type_code, stroke_type_other: p.stroke_type_other, status: p.status, enrolled_date: p.enrolled_date, last_session: p.last_session, adherence_rate: 0, total_sessions: 0, avg_accuracy: 0, current_streak: 0, avatar_url: null, claim_code: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
   }
 
   async function handle(route: Route) {
@@ -152,10 +167,17 @@ export function createBackend() {
 
     if (path === '/rest/v1/patients') {
       if (method === 'POST') {
-        if (!caller?.therapist_profile_id || body.therapist_id !== caller.therapist_profile_id) return pgError(route, '42501', 'row-level security')
+        if (!caller?.therapist_profile_id || !eligible(caller) || body.therapist_id !== caller.therapist_profile_id) return pgError(route, '42501', 'row-level security')
         const bad = ['adherence_rate', 'total_sessions', 'avg_accuracy', 'current_streak'].filter((c) => c in body)
         if (bad.length) return pgError(route, '42501', `permission denied for column ${bad[0]}`)
-        const p: MockPatient = { id: id(++seq), name: body.name, status: 'active', has_account: false, therapist_id: body.therapist_id, therapist_name: caller.full_name, enrolled_date: body.enrolled_date, last_session: null }
+        const code = body.stroke_type_code ?? null
+        const other = body.stroke_type_other ?? null
+        if (!validStrokeTypePair(code, other)) return pgError(route, '23514', 'Invalid stroke type')
+        const p: MockPatient = {
+          id: id(++seq), name: body.name, status: 'active', has_account: false,
+          therapist_id: body.therapist_id, therapist_name: caller.full_name, enrolled_date: body.enrolled_date,
+          last_session: null, stroke_type: body.stroke_type ?? null, stroke_type_code: code, stroke_type_other: other,
+        }
         patients.push(p)
         return one([{ ...patientRow(p), ...body }])
       }
@@ -215,6 +237,18 @@ export function createBackend() {
 
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.split('/').pop()!
+      if (fn === 'update_patient_stroke_type') {
+        const patient = patients.find((p) => p.id === body.p_patient_id)
+        if (!patient || !caller?.therapist_profile_id || !eligible(caller) || patient.therapist_id !== caller.therapist_profile_id) {
+          return pgError(route, '42501', 'You do not have access to edit this patient.')
+        }
+        const code = body.p_stroke_type_code
+        const other = body.p_stroke_type_other ?? null
+        if (!code || !validStrokeTypePair(code, other)) return pgError(route, '23514', 'Invalid stroke type')
+        patient.stroke_type_code = code
+        patient.stroke_type_other = other
+        return json(route, new Date().toISOString())
+      }
       if (caller?.role !== 'admin' && fn.startsWith('admin_')) return pgError(route, '42501', 'admin only')
       const admin = caller!
       const th = users.filter((u) => u.role === 'therapist')

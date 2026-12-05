@@ -286,6 +286,8 @@ export type Database = {
           session_summaries_enabled: boolean
           status: string | null
           stroke_type: string | null
+          stroke_type_code: string | null
+          stroke_type_other: string | null
           therapist_id: string | null
           therapist_messages_enabled: boolean
           total_sessions: number | null
@@ -315,6 +317,8 @@ export type Database = {
           session_summaries_enabled?: boolean
           status?: string | null
           stroke_type?: string | null
+          stroke_type_code?: string | null
+          stroke_type_other?: string | null
           therapist_id?: string | null
           therapist_messages_enabled?: boolean
           total_sessions?: number | null
@@ -344,6 +348,8 @@ export type Database = {
           session_summaries_enabled?: boolean
           status?: string | null
           stroke_type?: string | null
+          stroke_type_code?: string | null
+          stroke_type_other?: string | null
           therapist_id?: string | null
           therapist_messages_enabled?: boolean
           total_sessions?: number | null
@@ -826,6 +832,14 @@ export type Database = {
       recalculate_patient_stats: {
         Args: { p_patient_id: string }
         Returns: undefined
+      }
+      update_patient_stroke_type: {
+        Args: {
+          p_patient_id: string
+          p_stroke_type_code: string
+          p_stroke_type_other?: string
+        }
+        Returns: string
       }
     }
     Enums: {

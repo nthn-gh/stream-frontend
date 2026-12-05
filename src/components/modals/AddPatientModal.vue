@@ -146,16 +146,14 @@
                 </div>
               </div>
 
-              <div>
-                <label :for="'input-stroke-type'" class="input-label">Stroke Type</label>
-                <input
-                  :id="'input-stroke-type'"
-                  v-model="form.strokeType"
-                  type="text"
-                  placeholder="e.g., Ischemic"
-                  class="input-field"
-                />
-              </div>
+              <StrokeTypeFields
+                ref="strokeTypeFields"
+                v-model:code="form.strokeType"
+                v-model:other="form.strokeTypeOther"
+                :code-error="errors.strokeType"
+                :other-error="errors.strokeTypeOther"
+                :disabled="isSubmitting"
+              />
             </div>
 
           </form>
@@ -277,9 +275,13 @@
 </template>
 <script setup lang="ts">
 import { supabase } from '@/services/supabase'
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, useTemplateRef, watch } from 'vue'
 import { UserPlus, X, CheckCircle, AlertCircle } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import StrokeTypeFields, {
+  getStrokeTypeErrors,
+  type StrokeTypeSelection,
+} from '@/components/shared/StrokeTypeFields.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useToast } from '@/composables/useToast'
 
@@ -302,6 +304,7 @@ const isSubmitting = ref(false)
 const isSuccess = ref(false)
 const successEmail = ref('')
 const successClaimCode = ref('')
+const strokeTypeFields = useTemplateRef<InstanceType<typeof StrokeTypeFields>>('strokeTypeFields')
 
 // Excludes 0/O/1/I/L to avoid transcription errors when relayed by hand.
 const CLAIM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -317,7 +320,8 @@ const form = reactive({
   email: '',
   age: '',
   condition: '',
-  strokeType: '',
+  strokeType: '' as StrokeTypeSelection,
+  strokeTypeOther: '',
 })
 
 const errors = reactive({
@@ -325,6 +329,8 @@ const errors = reactive({
   email: '',
   age: '',
   condition: '',
+  strokeType: '',
+  strokeTypeOther: '',
 })
 
 watch(
@@ -380,7 +386,14 @@ const validateForm = (): boolean => {
     isValid = false
   }
 
-  return isValid
+  const strokeErrors = getStrokeTypeErrors(form.strokeType, form.strokeTypeOther)
+  errors.strokeType = strokeErrors.code
+  errors.strokeTypeOther = strokeErrors.other
+  if (isValid && (strokeErrors.code || strokeErrors.other)) {
+    void strokeTypeFields.value?.focusInvalid()
+  }
+
+  return isValid && !strokeErrors.code && !strokeErrors.other
 }
 
 const resetForm = () => {
@@ -389,6 +402,7 @@ const resetForm = () => {
   form.age = ''
   form.condition = ''
   form.strokeType = ''
+  form.strokeTypeOther = ''
 
   Object.keys(errors).forEach((key) => {
     errors[key as keyof typeof errors] = ''
@@ -406,11 +420,10 @@ const handleClose = () => {
 }
 
 const handleSubmit = async () => {
+  if (isSubmitting.value || !validateForm()) return
   isSubmitting.value = true
 
   try {
-    if (!validateForm()) return
-
     // Always the caller's own therapist_profiles.id: the database rejects any other value, so the
     // `therapistId` prop is not trusted for the insert.
     const therapistId = authStore.therapistProfile?.id
@@ -430,7 +443,8 @@ const handleSubmit = async () => {
         name: form.fullName,
         email: form.email,
         age: Number.isInteger(parsedAge) ? parsedAge : null,
-        stroke_type: form.strokeType.trim() || null,
+        stroke_type_code: form.strokeType,
+        stroke_type_other: form.strokeType === 'other' ? form.strokeTypeOther.trim() : null,
         condition: form.condition.trim(),
         status: 'active',
         enrolled_date: new Date().toISOString().split('T')[0],
@@ -446,9 +460,10 @@ const handleSubmit = async () => {
     successClaimCode.value = claimCode
     isSuccess.value = true
     emit('patientAdded', patientData.id)
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error creating patient:', error)
-    toast.error(`The patient could not be added. ${error.message}`)
+    const message = error instanceof Error ? error.message : 'Please try again.'
+    toast.error(`The patient could not be added. ${message}`)
   } finally {
     isSubmitting.value = false
   }

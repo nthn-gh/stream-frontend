@@ -68,7 +68,22 @@
             </div>
             <div class="detail-item">
               <span class="detail-label">Stroke Type</span>
-              <span class="detail-value">{{ patient.stroke_type || 'N/A' }}</span>
+              <span v-if="strokeTypeCode" class="detail-value stroke-type-value">
+                {{ strokeTypeCode === 'other' ? `Other: ${patient.stroke_type_other}` : strokeTypeLabels[strokeTypeCode] }}
+              </span>
+              <template v-else-if="patient.stroke_type?.trim()">
+                <span class="detail-value stroke-type-value">{{ patient.stroke_type }}</span>
+                <span class="profile-meta">Recorded at registration</span>
+              </template>
+              <span v-else class="detail-value">Not recorded</span>
+              <AppButton
+                v-if="editableStrokeTypePatient"
+                class="stroke-type-edit"
+                variant="secondary"
+                @click="openStrokeTypeModal"
+              >
+                Edit stroke type
+              </AppButton>
             </div>
             <div class="detail-item">
               <span class="detail-label">Enrolled</span>
@@ -267,6 +282,35 @@
             <div v-else class="empty-card">This plan has no exercises yet.</div>
           </article>
         </div>
+    <AppModal
+      v-model="isStrokeTypeModalOpen"
+      title="Edit stroke type"
+      size="sm"
+      :closable="!isSavingStrokeType"
+    >
+      <form :id="strokeTypeFormId" :aria-busy="isSavingStrokeType" @submit.prevent="saveStrokeType">
+        <StrokeTypeFields
+          ref="strokeTypeFields"
+          v-model:code="strokeTypeForm.code"
+          v-model:other="strokeTypeForm.other"
+          :code-error="strokeTypeErrors.code"
+          :other-error="strokeTypeErrors.other"
+          :disabled="isSavingStrokeType"
+        />
+      </form>
+      <p v-if="strokeTypeSaveError" class="status-message status-message--error stroke-type-save-error" role="alert">
+        {{ strokeTypeSaveError }}
+      </p>
+      <template #footer>
+        <AppButton variant="secondary" :disabled="isSavingStrokeType" @click="isStrokeTypeModalOpen = false">
+          Cancel
+        </AppButton>
+        <AppButton type="submit" :form="strokeTypeFormId" :loading="isSavingStrokeType">
+          {{ isSavingStrokeType ? 'Saving…' : 'Save stroke type' }}
+        </AppButton>
+      </template>
+    </AppModal>
+
         <div v-else class="empty-card">No plans assigned to this patient yet.</div>
       </AppCard>
     </template>
@@ -317,7 +361,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
 import { useRoute, useRouter } from 'vue-router'
 import AppBadge from '@/components/shared/AppBadge.vue'
@@ -331,6 +375,12 @@ import { useAuthStore } from '@/stores/authStore'
 import { resolveToken } from '@/services/designTokens'
 import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
 
+import StrokeTypeFields, {
+  getStrokeTypeErrors,
+  isStrokeTypeCode,
+  strokeTypeLabels,
+  type StrokeTypeSelection,
+} from '@/components/shared/StrokeTypeFields.vue'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Legend, Tooltip, Filler)
 
 const route = useRoute()
@@ -343,6 +393,7 @@ const activeTab = ref<'overview' | 'sessions' | 'progress' | 'notes' | 'plans'>(
 const isLoading = ref(true)
 const loadError = ref('')
 const isNoteModalOpen = ref(false)
+const authStore = useAuthStore()
 const isSavingNote = ref(false)
 const noteError = ref('')
 
@@ -351,6 +402,13 @@ const noteForm = reactive({
   sessionId: '',
 })
 
+const isStrokeTypeModalOpen = ref(false)
+const isSavingStrokeType = ref(false)
+const strokeTypeSaveError = ref('')
+const strokeTypeFormId = useId()
+const strokeTypeFields = useTemplateRef<InstanceType<typeof StrokeTypeFields>>('strokeTypeFields')
+const strokeTypeForm = reactive({ code: '' as StrokeTypeSelection, other: '' })
+const strokeTypeErrors = ref({ code: '', other: '' })
 const tabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'sessions', label: 'Sessions' },
@@ -366,6 +424,15 @@ const patientNotes = computed(() => patientStore.patientNotes)
 const exercisePlans = computed(() => exerciseStore.exercisePlans)
 
 const orderedProgress = computed(() => [...patientProgress.value].reverse())
+const strokeTypeCode = computed(() => {
+  const code = patient.value?.stroke_type_code ?? null
+  return isStrokeTypeCode(code) ? code : null
+})
+const editableStrokeTypePatient = computed(() => {
+  const record = patient.value
+  return record && record.id === route.params.id && authStore.therapistAccess === 'active'
+    && record.therapist_id === authStore.therapistProfile?.id ? record : null
+})
 
 const activePlanExercises = computed(() => {
   return exercisePlans.value
@@ -587,6 +654,45 @@ function formatRom(min?: number | null, max?: number | null) {
   }
 
   if (min != null && max != null) {
+function openStrokeTypeModal() {
+  const record = editableStrokeTypePatient.value
+  if (!record || isSavingStrokeType.value) return
+
+  strokeTypeForm.code = strokeTypeCode.value ?? ''
+  strokeTypeForm.other = strokeTypeForm.code === 'other' ? record.stroke_type_other ?? '' : ''
+  strokeTypeErrors.value = { code: '', other: '' }
+  strokeTypeSaveError.value = ''
+  isStrokeTypeModalOpen.value = true
+}
+
+async function saveStrokeType() {
+  const record = editableStrokeTypePatient.value
+  if (!record || isSavingStrokeType.value) return
+
+  const { code, other } = strokeTypeForm
+  const errors = getStrokeTypeErrors(code, other)
+  strokeTypeErrors.value = errors
+  strokeTypeSaveError.value = ''
+  if (!code || errors.other) {
+    await strokeTypeFields.value?.focusInvalid()
+    return
+  }
+
+  isSavingStrokeType.value = true
+  try {
+    await patientStore.updateStrokeType(record.id, code, code === 'other' ? other.trim() : null)
+    isStrokeTypeModalOpen.value = false
+  } catch (error) {
+    strokeTypeSaveError.value = error instanceof Error ? error.message : 'Could not save stroke type. Try again.'
+  } finally {
+    isSavingStrokeType.value = false
+  }
+}
+
+watch(() => route.params.id, () => {
+  isStrokeTypeModalOpen.value = false
+})
+
     return `${min} to ${max} deg`
   }
 
@@ -839,6 +945,19 @@ onMounted(async () => {
   padding: var(--spacing-4) var(--spacing-4);
   border: 1px solid var(--border);
   border-radius: 16px;
+}
+
+.stroke-type-value {
+  overflow-wrap: anywhere;
+}
+
+.stroke-type-edit {
+  align-self: flex-start;
+  margin-top: var(--spacing-1);
+}
+
+.stroke-type-save-error {
+  margin-top: var(--spacing-4);
 }
 
 .detail-label {

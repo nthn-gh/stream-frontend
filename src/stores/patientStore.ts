@@ -93,6 +93,22 @@ export const usePatientStore = defineStore('patient', () => {
     }
   }
 
+  async function updateStrokeType(patientId: string, code: string, other: string | null) {
+    const { data: updatedAt, error: saveError } = await supabase.rpc('update_patient_stroke_type', {
+      p_patient_id: patientId,
+      p_stroke_type_code: code,
+      p_stroke_type_other: other ?? undefined,
+    })
+
+    if (saveError) throw new Error(saveError.message)
+    if (!updatedAt) throw new Error('The server did not confirm the update. Reload the patient record and try again.')
+
+    const changes = { stroke_type_code: code, stroke_type_other: other, updated_at: updatedAt }
+    if (selectedPatient.value?.id === patientId) Object.assign(selectedPatient.value, changes)
+    const listedPatient = patients.value.find((patient) => patient.id === patientId)
+    if (listedPatient) Object.assign(listedPatient, changes)
+  }
+
   async function fetchPatientSessions(patientId: string) {
     isLoading.value = true
 
@@ -252,6 +268,7 @@ export const usePatientStore = defineStore('patient', () => {
     // Actions
     fetchPatients,
     fetchPatientById,
+    updateStrokeType,
     fetchPatientSessions,
     fetchPatientProgress,
     fetchPatientNotes,

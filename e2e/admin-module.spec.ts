@@ -300,10 +300,13 @@ test.describe.serial('administration module: manual test script', () => {
     await d.getByLabel(/Full Name/i).fill('Test Patient Added')
     await d.getByLabel(/Email/i).fill('added@test.invalid')
     await d.getByLabel(/Condition/i).fill('Test condition')
+    await d.getByRole('combobox', { name: 'Stroke type' }).selectOption('ischemic')
     await d.getByRole('button', { name: /^(Add Patient|Create|Add)/ }).last().click()
     await expect(d).toContainText(/code|invite/i)
     const post = backend.calls.filter((c) => c.method === 'POST' && c.path.includes('/rest/v1/patients')).at(-1)!.body as Record<string, unknown>
     expect(post.therapist_id).toBe(IDS.veraProfile)
+    expect(post).toMatchObject({ stroke_type_code: 'ischemic', stroke_type_other: null })
+    expect(post).not.toHaveProperty('stroke_type')
     for (const column of ['adherence_rate', 'total_sessions', 'avg_accuracy', 'current_streak']) expect(post).not.toHaveProperty(column)
   })
 
