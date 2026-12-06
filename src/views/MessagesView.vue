@@ -139,7 +139,9 @@ async function handleSend() {
   if (!activePatientUserId.value || !draft.value.trim()) return
   const content = draft.value
   draft.value = ''
-  await messageStore.sendMessage(activePatientUserId.value, content)
+  const result = await messageStore.sendMessage(activePatientUserId.value, content)
+  // keep what was typed when the send failed, unless they have already started a new message
+  if (!result.success && !draft.value) draft.value = content
 }
 
 function formatTime(timestamp?: string | null) {

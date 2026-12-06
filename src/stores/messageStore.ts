@@ -115,6 +115,7 @@ export const useMessageStore = defineStore('message', () => {
     if (!myId || !content.trim()) return { success: false as const, error: 'Nothing to send' }
 
     isSending.value = true
+    error.value = null
     try {
       const { data, error: insertError } = await supabase
         .from('messages')
@@ -127,7 +128,11 @@ export const useMessageStore = defineStore('message', () => {
       messagesByUser.value[patientUserId] = [...(messagesByUser.value[patientUserId] ?? []), data as Message]
       return { success: true as const }
     } catch (err: any) {
-      error.value = err.message || 'Unable to send message'
+      // 42501: the messages INSERT policy refused it, i.e. the patient is not assigned to this therapist
+      error.value =
+        err.code === '42501'
+          ? 'You can only message patients assigned to you. Assign this patient to yourself from their profile, then try again.'
+          : err.message || 'Unable to send message'
       return { success: false as const, error: error.value }
     } finally {
       isSending.value = false
