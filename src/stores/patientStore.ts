@@ -119,7 +119,7 @@ export const usePatientStore = defineStore('patient', () => {
           `
           *,
           exercise:exercises(name, category),
-          session_logs(id, reps_completed, accuracy_score, range_of_motion, notes)
+          session_logs(id, reps_completed, accuracy_score, range_of_motion, notes, created_at)
         `,
         )
         .eq('patient_id', patientId)

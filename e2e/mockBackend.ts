@@ -83,6 +83,8 @@ export function createBackend() {
   ]
   const plans: Array<Record<string, unknown>> = []
   const planExercises: Array<Record<string, unknown>> = []
+  const sessions: Array<Record<string, unknown>> = []
+  const sessionLogs: Array<Record<string, unknown>> = []
   let seq = 1000
   const state = { failNext: null as null | { match: string; code?: string; message?: string }, failDemoImages: false }
 
@@ -238,6 +240,25 @@ export function createBackend() {
       return pgError(route, 'PGRST204', 'Column date was not found on sessions')
     }
 
+    // A patient's sessions with the exercise and logs joined on, as the portal selects them. Like the real
+    // policy, only a verified, active therapist gets rows, and only for their own patients.
+    if (path === '/rest/v1/sessions' && method === 'GET') {
+      const patientId = url.searchParams.get('patient_id')?.replace('eq.', '')
+      const patient = patients.find((p) => p.id === patientId)
+      if (!patient || !eligible(caller) || patient.therapist_id !== caller?.therapist_profile_id) return json(route, [])
+      return json(route, sessions
+        .filter((row) => row.patient_id === patientId)
+        .sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)))
+        .map((row) => {
+          const exercise = exercises.find((entry) => entry.id === row.exercise_id)
+          return {
+            ...row,
+            exercise: exercise ? { name: exercise.name, category: exercise.category } : null,
+            session_logs: sessionLogs.filter((log) => log.session_id === row.id),
+          }
+        }))
+    }
+
     if (path === '/rest/v1/notifications' && method === 'POST') {
       const allowed = ['user_id', 'title', 'body', 'type']
       if (Object.keys(body).some((column) => !allowed.includes(column))) {
@@ -373,7 +394,7 @@ export function createBackend() {
     return context
   }
 
-  return { users, patients, exercises, plans, planExercises, audit, calls, state, userById, byProfile, patientUserId, newContext }
+  return { users, patients, exercises, plans, planExercises, sessions, sessionLogs, audit, calls, state, userById, byProfile, patientUserId, newContext }
 }
 
 export type Backend = ReturnType<typeof createBackend>

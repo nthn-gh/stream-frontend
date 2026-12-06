@@ -147,74 +147,13 @@
       </div>
 
       <AppCard v-if="activeTab === 'sessions'" class="dash-card">
-        <div class="card-header">
-          <div>
-            <h3 class="h4">Session History</h3>
-            <p class="card-copy">Completed sessions, newest first.</p>
-          </div>
-        </div>
-
-        <div v-if="completedSessions.length" class="list-stack">
-          <article v-for="session in completedSessions" :key="session.id" class="session-card">
-            <div class="session-header">
-              <div>
-                <h4 class="list-title">{{ session.exercise?.name || 'Session' }}</h4>
-                <p class="list-meta">
-                  {{ formatDate(sessionDate(session)) }} · {{ formatDuration(session.duration_seconds ?? 0) }}
-                </p>
-                <p class="list-meta">
-                  Reps {{ countText(sessionReps(session)) }} · Score {{ percentText(sessionScoreFor(session)) }}
-                  <template v-if="sessionScoreFor(session) !== null">({{ scoreBand(sessionScoreFor(session)!).name }})</template>
-                  · ROM {{ romText(sessionRom(session)) }}
-                </p>
-                <p v-if="session.started_at || session.completed_at" class="list-meta">
-                  {{ formatDateTime(session.started_at) }} to {{ formatDateTime(session.completed_at) }}
-                </p>
-                <p v-if="session.notes" class="list-copy">{{ session.notes }}</p>
-              </div>
-              <AppBadge v-if="sessionScoreFor(session) !== null" :variant="scoreBand(sessionScoreFor(session)!).variant">
-                {{ scoreBand(sessionScoreFor(session)!).name }}
-              </AppBadge>
-              <AppBadge v-else variant="neutral">Not scored</AppBadge>
-            </div>
-
-            <div v-if="newestLog(session)?.notes" class="log-list">
-              <div class="log-row">
-                <div class="log-note">{{ newestLog(session)?.notes }}</div>
-              </div>
-            </div>
-          </article>
-        </div>
-        <div v-else class="empty-card">No completed sessions for this patient yet.</div>
+        <SessionHistoryTable :rows="historyRows" />
+        <ProgressMeasureNote />
       </AppCard>
 
       <AppCard v-if="activeTab === 'progress'" class="dash-card">
-        <div class="card-header">
-          <div>
-            <h3 class="h4">Progress</h3>
-            <p class="card-copy">Range of motion and score for each completed session.</p>
-          </div>
-        </div>
-
-        <div v-if="hasRomData" class="chart-wrap chart-wrap--tall">
-          <Line :data="romChartData" :options="romChartOptions" />
-        </div>
-
-        <div v-if="completedSessions.length" class="metrics-table">
-          <div class="metrics-row metrics-row--header">
-            <span>Date</span>
-            <span>Exercise</span>
-            <span>ROM</span>
-            <span>Score</span>
-          </div>
-          <div v-for="session in completedSessions" :key="session.id" class="metrics-row">
-            <span>{{ formatDate(sessionDate(session)) }}</span>
-            <span>{{ session.exercise?.name || 'Session' }}</span>
-            <span>{{ romText(sessionRom(session)) }}</span>
-            <span>{{ percentText(sessionScoreFor(session)) }}</span>
-          </div>
-        </div>
-        <div v-else class="empty-card">No completed sessions for this patient yet.</div>
+        <PatientProgressCharts :rows="historyRows" />
+        <ProgressMeasureNote />
       </AppCard>
 
       <AppCard v-if="activeTab === 'notes'" class="dash-card">
@@ -368,23 +307,24 @@ import {
   Tooltip,
 } from 'chart.js'
 import { computed, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
-import { PATIENT_STATS_SHOWN, STAT_UNKNOWN, countText, percentText } from '@/composables/patientStats'
+import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
 import {
   buildTargetLookup,
   isCountedSession,
-  newestLog,
-  scoreBand,
   sessionDate,
-  sessionReps,
   sessionRom,
   sessionScore,
 } from '@/composables/sessionRules'
+import { buildHistoryRows, buildPlanTargetLookup } from '@/composables/sessionHistory'
 import { useRoute, useRouter } from 'vue-router'
 import AssignPlanExerciseModal from '@/components/modals/AssignPlanExerciseModal.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppCard from '@/components/shared/AppCard.vue'
 import ExerciseDemoThumb from '@/components/shared/ExerciseDemoThumb.vue'
 import AppButton from '@/components/shared/AppButton.vue'
+import PatientProgressCharts from '@/components/history/PatientProgressCharts.vue'
+import ProgressMeasureNote from '@/components/history/ProgressMeasureNote.vue'
+import SessionHistoryTable from '@/components/history/SessionHistoryTable.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import StrokeTypeFields, {
@@ -471,6 +411,25 @@ const targetFor = computed(() =>
 function sessionScoreFor(session: SessionWithExercise) {
   return sessionScore(session, targetFor.value)
 }
+
+// Rows for the Sessions and Progress tabs: every session (unfinished ones too), with the plan's CURRENT
+// reps and ROM target (not a copy from the day of the session). See composables/sessionHistory.ts.
+const historyRows = computed(() => {
+  const planTargetFor = buildPlanTargetLookup(
+    exercisePlans.value.flatMap((plan) =>
+      plan.plan_exercises.map((entry) => ({
+        plan_id: entry.plan_id,
+        exercise_id: entry.exercise_id,
+        sets: entry.sets,
+        reps: entry.reps,
+        rom_min_degrees: entry.rom_min_degrees,
+        rom_max_degrees: entry.rom_max_degrees,
+        order: entry.order,
+      })),
+    ),
+  )
+  return buildHistoryRows(patientSessions.value, planTargetFor)
+})
 
 const activePlanExercises = computed(() => {
   return exercisePlans.value
@@ -640,11 +599,6 @@ function formatDuration(totalSeconds: number) {
   }
 
   return `${minutes} min ${seconds} sec`
-}
-
-// A range of motion in degrees, or a dash when none was measured (never "0.0 deg").
-function romText(value: number | null) {
-  return value === null ? STAT_UNKNOWN : `${value.toFixed(1)} deg`
 }
 
 function formatRom(min?: number | null, max?: number | null) {
