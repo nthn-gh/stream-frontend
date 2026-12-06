@@ -47,3 +47,10 @@ playwright-report/
 /e2e-live/login-therapist.mjs
 /test-results-live/
 /playwright-report-live/
+
+# Local tooling, CLI state and generated material (never commit)
+/.claude/
+/supabase/.temp/
+/supabase/supabase/.temp/
+/ops/test_invite_therapist.ps1
+/docs/ui-polish/
