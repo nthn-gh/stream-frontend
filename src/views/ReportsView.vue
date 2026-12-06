@@ -11,7 +11,7 @@
       </StatCard>
       <!-- "Sessions this month" (it summed an all-time column) and "Avg. adherence rate" (no target to measure
            against) are hidden: the stored statistics are stale. See composables/patientStats.ts. -->
-      <StatCard label="Active care plans" :value="String(activePlans)" icon-bg="var(--accent-purple-bg)" icon-color="var(--accent-purple)">
+      <StatCard label="Active patients" :value="String(activePatients)" icon-bg="var(--accent-purple-bg)" icon-color="var(--accent-purple)">
         <template #icon><AppIcon :icon="CheckSquare" /></template>
       </StatCard>
     </div>
@@ -44,7 +44,7 @@
 
     <div class="sl-grid sl-cols-2" style="margin-top: var(--spacing-6)">
       <button
-        v-for="type in reportTypes"
+        v-for="type in availableReportTypes"
         :key="type.key"
         type="button"
         class="sl-card report-card"
@@ -69,8 +69,8 @@
         <h2 class="t-h4" style="margin-bottom: var(--spacing-4)">{{ reportData.patient.name }} — report summary</h2>
         <div class="sl-grid sl-cols-4">
           <div><div class="t-label text-secondary">Completed sessions</div><div class="t-body-md">{{ reportData.metrics.total_sessions }}</div></div>
-          <div><div class="t-label text-secondary">Avg. score</div><div class="t-body-md">{{ percentText(reportData.metrics.avg_accuracy) }}</div></div>
-          <div><div class="t-label text-secondary">ROM change</div><div class="t-body-md">{{ reportData.metrics.rom_improvement >= 0 ? '+' : '' }}{{ reportData.metrics.rom_improvement }}°</div></div>
+          <div><div class="t-label text-secondary">Avg. score</div><div class="t-body-md">{{ percentText(reportData.metrics.avg_score) }}</div></div>
+          <div><div class="t-label text-secondary">ROM change</div><div class="t-body-md">{{ romChangeText }}</div></div>
         </div>
       </div>
 
@@ -83,11 +83,11 @@
 
       <div v-if="reportData.exercise_breakdown.length">
         <h3 class="t-label text-secondary" style="margin-bottom: var(--spacing-3)">Exercise breakdown</h3>
-        <AppTable :columns="[{ key: 'exercise', label: 'Exercise' }, { key: 'sessions', label: 'Sessions' }, { key: 'accuracy', label: 'Avg. accuracy' }]">
+        <AppTable :columns="[{ key: 'exercise', label: 'Exercise' }, { key: 'sessions', label: 'Sessions' }, { key: 'score', label: 'Avg. score' }]">
           <tr v-for="row in reportData.exercise_breakdown" :key="row.exercise_name">
             <td class="t-body-md">{{ row.exercise_name }}</td>
             <td>{{ row.sessions_count }}</td>
-            <td>{{ percentText(row.avg_accuracy) }}</td>
+            <td>{{ percentText(row.avg_score) }}</td>
           </tr>
         </AppTable>
       </div>
@@ -120,6 +120,8 @@ import { usePatientStore } from '@/stores/patientStore'
 import { useReportStore } from '@/stores/reportStore'
 import { storeToRefs } from 'pinia'
 import { percentText } from '@/composables/patientStats'
+import { formatMetric } from '@/composables/formatMetric'
+import { localDayKey } from '@/composables/sessionRules'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import AppTable from '@/components/shared/AppTable.vue'
@@ -136,9 +138,12 @@ const { data: reportData, isGenerating, error: reportError } = storeToRefs(repor
 const selectedPatientId = ref<string | null>(null)
 const rangeKey = ref<'30' | '90' | 'quarter'>('30')
 
+// Every card downloads the same PDF (the summary below), so only the card whose description matches that PDF
+// is offered. The others stay defined here, switched off, until their own report exists.
 const reportTypes = [
   {
     key: 'progress',
+    available: true,
     title: 'Monthly progress summary',
     description: 'Completed sessions, average score, and ROM change for the selected patient over the chosen date range.',
     icon: TrendingUp,
@@ -147,6 +152,7 @@ const reportTypes = [
   },
   {
     key: 'sessions',
+    available: false,
     title: 'Sessions report',
     description: 'Completed sessions per week for the selected patient.',
     icon: CheckSquare,
@@ -155,6 +161,7 @@ const reportTypes = [
   },
   {
     key: 'completion-log',
+    available: false,
     title: 'Exercise completion log',
     description: 'Full session-by-session log with sets, reps, and accuracy for audit or insurance.',
     icon: Clipboard,
@@ -163,6 +170,7 @@ const reportTypes = [
   },
   {
     key: 'outcomes',
+    available: false,
     title: 'Clinical outcomes report',
     description: 'ROM, strength, and balance score trends for referring physicians.',
     icon: Award,
@@ -170,8 +178,9 @@ const reportTypes = [
     iconColor: 'var(--accent-orange)',
   },
 ] as const
+const availableReportTypes = reportTypes.filter((type) => type.available)
 
-const activePlans = computed(() => patients.value.filter((p) => p.status === 'active').length)
+const activePatients = computed(() => patients.value.filter((p) => p.status === 'active').length)
 
 function dateRange() {
   const end = new Date()
@@ -179,8 +188,8 @@ function dateRange() {
   if (rangeKey.value === '30') start.setDate(end.getDate() - 30)
   else if (rangeKey.value === '90') start.setDate(end.getDate() - 90)
   else start.setMonth(Math.floor(end.getMonth() / 3) * 3, 1)
-  const toIso = (d: Date) => d.toISOString().split('T')[0] as string
-  return { start: toIso(start), end: toIso(end) }
+  // local calendar days (the UTC date can be the day before or after)
+  return { start: localDayKey(start), end: localDayKey(end) }
 }
 
 async function applyFilters() {
@@ -203,6 +212,13 @@ async function downloadReport() {
   await reportStore.exportPDF('report-detail')
 }
 
+// A real change shows its sign; no change, or too few readings to compare, never shows "+0°"
+const romChangeText = computed(() => {
+  const change = reportData.value?.metrics.rom_improvement
+  if (change == null) return formatMetric(null)
+  return `${change > 0 ? '+' : ''}${formatMetric(change, '°')}`
+})
+
 const romChartData = computed(() => ({
   labels: (reportData.value?.chart_data.rom_progress ?? []).map((p) =>
     new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -219,10 +235,19 @@ const romChartData = computed(() => ({
   ],
 }))
 
+// Readings of different exercises share the line, so the tooltip names the exercise.
 const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      callbacks: {
+        afterLabel: (item: { dataIndex: number }) =>
+          reportData.value?.chart_data.rom_progress[item.dataIndex]?.exercise ?? '',
+      },
+    },
+  },
 }
 
 onMounted(async () => {

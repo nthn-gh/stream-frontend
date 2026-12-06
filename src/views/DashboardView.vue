@@ -333,7 +333,7 @@ const todaySessions = computed(() => {
       id: p.id,
       name: p.name,
       initials: getInitials(p.name),
-      time: '9:00 AM',
+      time: 'Completed a session today',
       active: true,
     }))
 })
@@ -435,7 +435,8 @@ onMounted(async () => {
       .from('sessions')
       .select('id', { count: 'exact', head: true })
       .in('patient_id', patientIds)
-      .gte('started_at', todayStart.toISOString())
+      .eq('status', 'completed')
+      .gte('completed_at', todayStart.toISOString())
     sessionsTodayCount.value = count ?? 0
   }
 })

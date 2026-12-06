@@ -3,7 +3,19 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/services/supabase'
-import type { Report, ReportData, Patient } from '@/types'
+import type { Report, ReportData } from '@/types'
+import {
+  averageScore,
+  buildTargetLookup,
+  isCountedSession,
+  localDayKey,
+  romChange,
+  sessionDate,
+  sessionRom,
+  sessionScore,
+  type RuleSession,
+  type TargetRow,
+} from '@/composables/sessionRules'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 
@@ -39,71 +51,77 @@ export const useReportStore = defineStore('report', () => {
 
       if (patientError) throw patientError
 
-      // Fetch progress metrics
-      const { data: progressData, error: progressError } = await supabase
-        .from('progress_metrics')
-        .select('*')
-        .eq('patient_id', config.value.patient_id)
-        .gte('date', config.value.start_date)
-        .lte('date', config.value.end_date)
-        .order('date', { ascending: true })
+      // The range is whole local calendar days: from the start of the first day up to, not including, the
+      // start of the day after the last one. (A date-only upper bound would stop at the first midnight of
+      // the last day and drop everything on it.)
+      const rangeStart = startOfLocalDay(config.value.start_date)
+      const rangeEnd = startOfLocalDay(config.value.end_date)
+      rangeEnd.setDate(rangeEnd.getDate() + 1)
 
-      if (progressError) throw progressError
-
-      // Fetch sessions for adherence and accuracy
+      // Only completed sessions count (composables/sessionRules.ts): an in_progress or paused row is an
+      // attempt that was left, and the app writes a completed row together with its completed_at.
       const { data: sessions, error: sessionsError } = await supabase
         .from('sessions')
         .select(`
           *,
           exercise:exercises(name, category),
-          session_logs(accuracy_score, range_of_motion)
+          session_logs(reps_completed, accuracy_score, range_of_motion, created_at)
         `)
         .eq('patient_id', config.value.patient_id)
-        .gte('started_at', config.value.start_date)
-        .lte('started_at', config.value.end_date)
+        .eq('status', 'completed')
+        .gte('completed_at', rangeStart.toISOString())
+        .lt('completed_at', rangeEnd.toISOString())
 
       if (sessionsError) throw sessionsError
 
-      // Only completed sessions count: an in_progress or paused row is an attempt that was left (the app
-      // writes nothing when the patient leaves), and the database marks a finished one with completed_at.
-      const completedSessions = (sessions ?? []).filter((s) => s.status === 'completed' && s.completed_at)
+      const completedSessions = (sessions ?? []).filter(isCountedSession)
 
-      // Calculate metrics
+      // The score is the share of the target reps done, so the plan's reps for each session's exercise
+      const planIds = [...new Set(completedSessions.map((s) => s.plan_id).filter((id): id is string => !!id))]
+      let targetRows: TargetRow[] = []
+      if (planIds.length) {
+        const { data: planRows, error: planError } = await supabase
+          .from('plan_exercises')
+          .select('plan_id, exercise_id, reps, order')
+          .in('plan_id', planIds)
+
+        if (planError) throw planError
+        targetRows = planRows ?? []
+      }
+      const targetFor = buildTargetLookup(targetRows)
+      const scoreOf = (s: RuleSession) => sessionScore(s, targetFor)
+
       const totalSessions = completedSessions.length
-      // accuracy now comes from session_logs.accuracy_score, not the legacy
-      // sessions.accuracy_percent column (never written by the current app —
-      // see reportStore accuracy investigation). Sessions with no logged
-      // accuracy are excluded from the average rather than counted as 0.
-      const loggedAccuracyScores = completedSessions.flatMap((s) => scoredLogs(s.session_logs))
-      // null (a dash on screen), not 0, when nothing has been scored yet
-      const avgAccuracy = loggedAccuracyScores.length
-        ? loggedAccuracyScores.reduce((sum, score) => sum + score, 0) / loggedAccuracyScores.length
-        : null
+      // null (a dash on screen), not 0, when nothing has a known score
+      const avgScore = averageScore(completedSessions.map(scoreOf))
 
       // No adherence figure: assigned plans store no frequency, so there is nothing to measure it against.
 
-      // Calculate ROM improvement
-      const romImprovement = progressData && progressData.length > 1
-        ? (progressData[progressData.length - 1]?.rom_degrees ?? 0) - (progressData[0]?.rom_degrees ?? 0)
-        : 0
-
-      // Prepare chart data
-      const romProgress = progressData?.map(p => ({
-        date: p.date,
-        value: p.rom_degrees ?? 0
-      })) || []
+      // Range of motion: one point per completed session that measured it, oldest first
+      const romPoints = completedSessions
+        .map((s) => ({ session: s, rom: sessionRom(s) }))
+        .filter((p): p is { session: (typeof completedSessions)[number]; rom: number } => p.rom !== null)
+        .sort((a, b) => (sessionDate(a.session) ?? '').localeCompare(sessionDate(b.session) ?? ''))
+      const romImprovement = romChange(
+        romPoints.map((p) => ({ exerciseKey: p.session.exercise_id ?? 'unknown', value: p.rom })),
+      )
+      const romProgress = romPoints.map((p) => ({
+        date: sessionDate(p.session) as string,
+        value: p.rom,
+        exercise: p.session.exercise?.name || 'Unknown',
+      }))
 
       // Completed sessions per week
       const weeklySessions = groupSessionsByWeek(completedSessions)
 
       // Exercise breakdown
-      const exerciseBreakdown = calculateExerciseBreakdown(completedSessions)
+      const exerciseBreakdown = calculateExerciseBreakdown(completedSessions, scoreOf)
 
       // Assemble report data
       data.value = {
         patient,
         metrics: {
-          avg_accuracy: avgAccuracy,
+          avg_score: avgScore,
           total_sessions: totalSessions,
           rom_improvement: romImprovement
         },
@@ -189,62 +207,48 @@ export const useReportStore = defineStore('report', () => {
 
   // Helper functions
 
-  /**
-   * The scores of the logs that are a real measurement. An exercise that is not counted automatically is
-   * stored with score 0 and no range of motion; averaging those 0s in would drag the average down for doing
-   * exercises the app cannot score, so a score of 0 with no range of motion (and a null score) is left out.
-   */
-  function scoredLogs(
-    logs: Array<{ accuracy_score: number | null; range_of_motion: number | null }> | null | undefined,
-  ): number[] {
-    return (logs ?? [])
-      .filter((log) => log.accuracy_score !== null && !(log.accuracy_score === 0 && log.range_of_motion === null))
-      .map((log) => log.accuracy_score as number)
+  type ReportSession = RuleSession & { exercise: { name: string } | null }
+
+  /** Start of a local calendar day from a YYYY-MM-DD string (not UTC midnight). */
+  function startOfLocalDay(day: string) {
+    const [year = 1970, month = 1, date = 1] = day.split('-').map(Number)
+    return new Date(year, month - 1, date)
   }
-  function groupSessionsByWeek(sessions: any[]) {
+
+  function groupSessionsByWeek(sessions: ReportSession[]) {
     const weekMap = new Map<string, number>()
 
     sessions.forEach(session => {
-      const date = new Date(
-          session.started_at ?? session.completed_at ?? session.date
-        )
-      const weekStart = new Date(date.setDate(date.getDate() - date.getDay()))
-      const [weekKey = weekStart.toISOString()] = weekStart.toISOString().split('T')
+      const date = new Date(sessionDate(session) as string)
+      // Sunday of the session's local week, keyed by its local date (the UTC date can be a day off)
+      const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay())
+      const weekKey = localDayKey(weekStart)
 
       weekMap.set(weekKey, (weekMap.get(weekKey) || 0) + 1)
     })
 
-    return Array.from(weekMap.entries()).map(([week, count]) => ({
-      week,
-      value: count
-    }))
+    return Array.from(weekMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([week, count]) => ({
+        week,
+        value: count
+      }))
   }
 
-  function calculateExerciseBreakdown(sessions: any[]) {
-    const exerciseMap = new Map<string, { count: number; totalAccuracy: number; accuracyCount: number }>()
+  function calculateExerciseBreakdown(sessions: ReportSession[], scoreOf: (session: ReportSession) => number | null) {
+    const exerciseMap = new Map<string, { count: number; scores: Array<number | null> }>()
 
     sessions.forEach(session => {
       const exerciseName = session.exercise?.name || 'Unknown'
-      const current = exerciseMap.get(exerciseName) || { count: 0, totalAccuracy: 0, accuracyCount: 0 }
-
-      // accuracy comes from session_logs.accuracy_score, not the legacy
-      // sessions.accuracy_percent column — see generateReport's avgAccuracy
-      // for the same fix. Sessions/logs with no accuracy score don't
-      // contribute to totalAccuracy or accuracyCount, so they're excluded
-      // from the average rather than counted as 0.
-      const accuracyScores = scoredLogs(session.session_logs)
-
-      exerciseMap.set(exerciseName, {
-        count: current.count + 1,
-        totalAccuracy: current.totalAccuracy + accuracyScores.reduce((sum: number, score: number) => sum + score, 0),
-        accuracyCount: current.accuracyCount + accuracyScores.length
-      })
+      const current = exerciseMap.get(exerciseName) || { count: 0, scores: [] }
+      // sessions with no known score count as sessions but are left out of the average, not counted as 0
+      exerciseMap.set(exerciseName, { count: current.count + 1, scores: [...current.scores, scoreOf(session)] })
     })
 
     return Array.from(exerciseMap.entries()).map(([name, stats]) => ({
       exercise_name: name,
       sessions_count: stats.count,
-      avg_accuracy: stats.accuracyCount ? stats.totalAccuracy / stats.accuracyCount : null
+      avg_score: averageScore(stats.scores)
     }))
   }
 

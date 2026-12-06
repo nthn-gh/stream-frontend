@@ -77,7 +77,7 @@
               </template>
               <span v-else class="detail-value">Not recorded</span>
               <AppButton
-                v-if="editableStrokeTypePatient"
+                v-if="managedPatient"
                 class="stroke-type-edit"
                 variant="secondary"
                 @click="openStrokeTypeModal"
@@ -100,26 +100,26 @@
           <div class="card-header">
             <div>
               <h3 class="h4">ROM Progress</h3>
-              <p class="card-copy">Based on `progress_metrics.rom_degrees`.</p>
+              <p class="card-copy">Range of motion reached in each completed session.</p>
             </div>
           </div>
-          <div v-if="romChartData.labels.length" class="chart-wrap">
-            <Line :data="romChartData" :options="lineChartOptions" />
+          <div v-if="hasRomData" class="chart-wrap">
+            <Line :data="romChartData" :options="romChartOptions" />
           </div>
-          <div v-else class="empty-card">No ROM metrics recorded yet.</div>
+          <div v-else class="empty-card">No range of motion recorded yet.</div>
         </AppCard>
 
         <AppCard class="dash-card">
           <div class="card-header">
             <div>
-              <h3 class="h4">Recent Session Accuracy</h3>
-              <p class="card-copy">Pulled from recorded sessions.</p>
+              <h3 class="h4">Recent Session Scores</h3>
+              <p class="card-copy">Share of the target reps done, last 6 completed sessions.</p>
             </div>
           </div>
-          <div v-if="accuracyChartData.labels.length" class="chart-wrap">
-            <Bar :data="accuracyChartData" :options="barChartOptions" />
+          <div v-if="hasScoreData" class="chart-wrap">
+            <Bar :data="scoreChartData" :options="barChartOptions" />
           </div>
-          <div v-else class="empty-card">No session accuracy data recorded yet.</div>
+          <div v-else class="empty-card">No completed sessions with a score yet.</div>
         </AppCard>
 
         <AppCard class="dash-card">
@@ -150,75 +150,71 @@
         <div class="card-header">
           <div>
             <h3 class="h4">Session History</h3>
-            <p class="card-copy">Loaded from `sessions` and `session_logs`.</p>
+            <p class="card-copy">Completed sessions, newest first.</p>
           </div>
         </div>
 
-        <div v-if="patientSessions.length" class="list-stack">
-          <article v-for="session in patientSessions" :key="session.id" class="session-card">
+        <div v-if="completedSessions.length" class="list-stack">
+          <article v-for="session in completedSessions" :key="session.id" class="session-card">
             <div class="session-header">
               <div>
                 <h4 class="list-title">{{ session.exercise?.name || 'Session' }}</h4>
                 <p class="list-meta">
-                  {{ formatDate(sessionDisplayDate(session)) }} · {{ formatStatus(session.status || 'completed') }} ·
-                  {{ formatDuration(session.duration_seconds ?? 0) }}
+                  {{ formatDate(sessionDate(session)) }} · {{ formatDuration(session.duration_seconds ?? 0) }}
                 </p>
                 <p class="list-meta">
-                  Reps {{ session.reps_completed ?? 0 }} · Accuracy {{ formatPercent(sessionAccuracy(session)) }}
+                  Reps {{ countText(sessionReps(session)) }} · Score {{ percentText(sessionScoreFor(session)) }}
+                  <template v-if="sessionScoreFor(session) !== null">({{ scoreBand(sessionScoreFor(session)!).name }})</template>
+                  · ROM {{ romText(sessionRom(session)) }}
                 </p>
                 <p v-if="session.started_at || session.completed_at" class="list-meta">
                   {{ formatDateTime(session.started_at) }} to {{ formatDateTime(session.completed_at) }}
                 </p>
                 <p v-if="session.notes" class="list-copy">{{ session.notes }}</p>
               </div>
-              <AppBadge :variant="session.status === 'completed' ? 'success' : session.status === 'paused' ? 'warning' : 'info'">
-                {{ formatStatus(session.status || 'completed') }}
+              <AppBadge v-if="sessionScoreFor(session) !== null" :variant="scoreBand(sessionScoreFor(session)!).variant">
+                {{ scoreBand(sessionScoreFor(session)!).name }}
               </AppBadge>
+              <AppBadge v-else variant="neutral">Not scored</AppBadge>
             </div>
 
-            <div v-if="session.session_logs?.length" class="log-list">
-              <div v-for="log in session.session_logs" :key="log.id" class="log-row">
-                <div>
-                  <div class="log-title">{{ log.exercise?.name || session.exercise?.name || 'Exercise log' }}</div>
-                  <div class="log-meta">
-                    Reps {{ log.reps_completed ?? 0 }} · Accuracy {{ formatPercent(log.accuracy_score) }} · ROM {{ formatDecimal(log.range_of_motion) }} deg
-                  </div>
-                </div>
-                <div class="log-note">{{ log.notes || 'No log notes' }}</div>
+            <div v-if="newestLog(session)?.notes" class="log-list">
+              <div class="log-row">
+                <div class="log-note">{{ newestLog(session)?.notes }}</div>
               </div>
             </div>
           </article>
         </div>
-        <div v-else class="empty-card">No sessions recorded for this patient yet.</div>
+        <div v-else class="empty-card">No completed sessions for this patient yet.</div>
       </AppCard>
 
       <AppCard v-if="activeTab === 'progress'" class="dash-card">
         <div class="card-header">
           <div>
-            <h3 class="h4">Progress Metrics</h3>
-            <p class="card-copy">Tracked from `progress_metrics`.</p>
+            <h3 class="h4">Progress</h3>
+            <p class="card-copy">Range of motion and score for each completed session.</p>
           </div>
         </div>
 
-        <div v-if="progressChartData.labels.length" class="chart-wrap chart-wrap--tall">
-          <Line :data="progressChartData" :options="lineChartOptions" />
+        <div v-if="hasRomData" class="chart-wrap chart-wrap--tall">
+          <Line :data="romChartData" :options="romChartOptions" />
         </div>
 
-        <div v-if="patientProgress.length" class="metrics-table">
+        <div v-if="completedSessions.length" class="metrics-table">
           <div class="metrics-row metrics-row--header">
             <span>Date</span>
+            <span>Exercise</span>
             <span>ROM</span>
-            <span>Strength</span>
-            <span>Balance</span>
+            <span>Score</span>
           </div>
-          <div v-for="metric in orderedProgress" :key="metric.id" class="metrics-row">
-            <span>{{ formatDate(metric.date) }}</span>
-            <span>{{ metric.rom_degrees ?? 0 }} deg</span>
-            <span>{{ metric.strength_score ?? 0 }}</span>
-            <span>{{ metric.balance_score ?? 0 }}</span>
+          <div v-for="session in completedSessions" :key="session.id" class="metrics-row">
+            <span>{{ formatDate(sessionDate(session)) }}</span>
+            <span>{{ session.exercise?.name || 'Session' }}</span>
+            <span>{{ romText(sessionRom(session)) }}</span>
+            <span>{{ percentText(sessionScoreFor(session)) }}</span>
           </div>
         </div>
-        <div v-else class="empty-card">No progress metrics recorded yet.</div>
+        <div v-else class="empty-card">No completed sessions for this patient yet.</div>
       </AppCard>
 
       <AppCard v-if="activeTab === 'notes'" class="dash-card">
@@ -336,8 +332,8 @@
         <label class="form-label" for="note-session">Link to session (optional)</label>
         <select id="note-session" v-model="noteForm.sessionId" class="sl-select">
           <option value="">No linked session</option>
-          <option v-for="session in patientSessions" :key="session.id" :value="session.id">
-            {{ formatDate(sessionDisplayDate(session)) }} · {{ session.exercise?.name || 'Session' }}
+          <option v-for="session in completedSessions" :key="session.id" :value="session.id">
+            {{ formatDate(sessionDate(session)) }} · {{ session.exercise?.name || 'Session' }}
           </option>
         </select>
       </div>
@@ -372,7 +368,17 @@ import {
   Tooltip,
 } from 'chart.js'
 import { computed, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
-import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
+import { PATIENT_STATS_SHOWN, STAT_UNKNOWN, countText, percentText } from '@/composables/patientStats'
+import {
+  buildTargetLookup,
+  isCountedSession,
+  newestLog,
+  scoreBand,
+  sessionDate,
+  sessionReps,
+  sessionRom,
+  sessionScore,
+} from '@/composables/sessionRules'
 import { useRoute, useRouter } from 'vue-router'
 import AssignPlanExerciseModal from '@/components/modals/AssignPlanExerciseModal.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
@@ -435,18 +441,36 @@ const strokeTypeCode = computed(() => {
   const code = patient.value?.stroke_type_code ?? null
   return isStrokeTypeCode(code) ? code : null
 })
-const editableStrokeTypePatient = computed(() => {
+const managedPatient = computed(() => {
   const record = patient.value
   return record && record.id === route.params.id && authStore.therapistAccess === 'active'
     && record.therapist_id === authStore.therapistProfile?.id ? record : null
 })
-const managedPatient = editableStrokeTypePatient
 const patientSessions = computed(() => patientStore.patientSessions)
-const patientProgress = computed(() => patientStore.patientProgress)
 const patientNotes = computed(() => patientStore.patientNotes)
 const exercisePlans = computed(() => exerciseStore.exercisePlans)
 
-const orderedProgress = computed(() => [...patientProgress.value].reverse())
+// Only completed sessions count, newest first (composables/sessionRules.ts, same rules as the patient app).
+const completedSessions = computed(() =>
+  patientSessions.value
+    .filter(isCountedSession)
+    .sort((a, b) => (sessionDate(b) ?? '').localeCompare(sessionDate(a) ?? '')),
+)
+const targetFor = computed(() =>
+  buildTargetLookup(
+    exercisePlans.value.flatMap((plan) =>
+      plan.plan_exercises.map((entry) => ({
+        plan_id: entry.plan_id,
+        exercise_id: entry.exercise_id,
+        reps: entry.reps,
+        order: entry.order,
+      })),
+    ),
+  ),
+)
+function sessionScoreFor(session: SessionWithExercise) {
+  return sessionScore(session, targetFor.value)
+}
 
 const activePlanExercises = computed(() => {
   return exercisePlans.value
@@ -467,12 +491,22 @@ const activePlanExercises = computed(() => {
     )
 })
 
+// One point per completed session that measured a range of motion, oldest first. Sessions with nothing
+// measured are left out (no invented 0), and a chart with nothing to draw is not shown.
+const romPoints = computed(() =>
+  completedSessions.value
+    .map((session) => ({ session, rom: sessionRom(session) }))
+    .filter((point): point is { session: SessionWithExercise; rom: number } => point.rom !== null)
+    .reverse(),
+)
+const hasRomData = computed(() => romPoints.value.length > 0)
+
 const romChartData = computed(() => ({
-  labels: orderedProgress.value.map((metric) => formatShortDate(metric.date)),
+  labels: romPoints.value.map((point) => formatShortDate(sessionDate(point.session))),
   datasets: [
     {
-      label: 'ROM Degrees',
-      data: orderedProgress.value.map((metric) => metric.rom_degrees ?? 0),
+      label: 'ROM (degrees)',
+      data: romPoints.value.map((point) => point.rom),
       borderColor: resolveToken('--info-dark', '#2563eb'),
       backgroundColor: 'rgba(37, 99, 235, 0.12)',
       tension: 0.3,
@@ -481,56 +515,17 @@ const romChartData = computed(() => ({
   ],
 }))
 
-// Accuracy now comes from session_logs.accuracy_score (patientStore's
-// fetchPatientSessions joins session_logs onto each session), not the
-// legacy sessions.accuracy_percent column, which the current app never
-// writes -- reading it here always rendered a flat zero bar. A session
-// can have multiple logged sets; average their scores for one bar per
-// session, skipping sessions with no logged accuracy yet.
-const accuracyChartData = computed(() => {
-  const recentSessions = [...patientSessions.value].slice(0, 6).reverse()
-  return {
-    labels: recentSessions.map((session) => formatShortDate(sessionDisplayDate(session))),
-    datasets: [
-      {
-        label: 'Accuracy %',
-        data: recentSessions.map((session) => {
-          const scores = (session.session_logs ?? [])
-            .map((log) => log.accuracy_score)
-            .filter((score): score is number => score !== null && score !== undefined)
-          if (!scores.length) return 0
-          return Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
-        }),
-        backgroundColor: resolveToken('--teal', '#14b8a6'),
-        borderRadius: 10,
-      },
-    ],
-  }
-})
-
-const progressChartData = computed(() => ({
-  labels: orderedProgress.value.map((metric) => formatShortDate(metric.date)),
+// The last 6 completed sessions as bars, oldest to newest; a session with no known score has no bar.
+const recentScoredSessions = computed(() => completedSessions.value.slice(0, 6).reverse())
+const hasScoreData = computed(() => recentScoredSessions.value.some((session) => sessionScoreFor(session) !== null))
+const scoreChartData = computed(() => ({
+  labels: recentScoredSessions.value.map((session) => formatShortDate(sessionDate(session))),
   datasets: [
     {
-      label: 'ROM',
-      data: orderedProgress.value.map((metric) => metric.rom_degrees ?? 0),
-      borderColor: resolveToken('--info-dark', '#2563eb'),
-      backgroundColor: 'rgba(37, 99, 235, 0.08)',
-      tension: 0.3,
-    },
-    {
-      label: 'Strength',
-      data: orderedProgress.value.map((metric) => metric.strength_score ?? 0),
-      borderColor: resolveToken('--orange', '#f97316'),
-      backgroundColor: 'rgba(249, 115, 22, 0.08)',
-      tension: 0.3,
-    },
-    {
-      label: 'Balance',
-      data: orderedProgress.value.map((metric) => metric.balance_score ?? 0),
-      borderColor: resolveToken('--teal', '#14b8a6'),
-      backgroundColor: 'rgba(20, 184, 166, 0.08)',
-      tension: 0.3,
+      label: 'Score %',
+      data: recentScoredSessions.value.map((session) => sessionScoreFor(session)),
+      backgroundColor: resolveToken('--teal', '#14b8a6'),
+      borderRadius: 10,
     },
   ],
 }))
@@ -541,6 +536,19 @@ const lineChartOptions = {
   plugins: {
     legend: {
       position: 'bottom' as const,
+    },
+  },
+}
+
+// Readings of different exercises share the line, so the tooltip names the exercise.
+const romChartOptions = {
+  ...lineChartOptions,
+  plugins: {
+    ...lineChartOptions.plugins,
+    tooltip: {
+      callbacks: {
+        afterLabel: (item: { dataIndex: number }) => romPoints.value[item.dataIndex]?.session.exercise?.name ?? '',
+      },
     },
   },
 }
@@ -576,15 +584,6 @@ function formatStatus(value: string) {
     .split('_')
     .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
     .join(' ')
-}
-
-// sessions.date was a pre-cutover column, dropped 2026-09-15 (never
-// written by any code since the 2026-09-06 session_logs rewrite --
-// see the migration file for why). started_at/completed_at are the
-// real timestamps for post-cutover sessions; created_at is the last
-// resort for a row that was created but never actually started.
-function sessionDisplayDate(session: Pick<SessionWithExercise, 'started_at' | 'completed_at' | 'created_at'>) {
-  return session.started_at ?? session.completed_at ?? session.created_at
 }
 
 function formatDate(value?: string | null) {
@@ -643,23 +642,9 @@ function formatDuration(totalSeconds: number) {
   return `${minutes} min ${seconds} sec`
 }
 
-function formatPercent(value?: number | string | null) {
-  return `${Math.round(Number(value ?? 0))}%`
-}
-
-// Same session_logs-average approach as accuracyChartData above -- the
-// legacy sessions.accuracy_percent column this summary line used to
-// read is never written by the current app.
-function sessionAccuracy(session: SessionWithExercise) {
-  const scores = (session.session_logs ?? [])
-    .map((log) => log.accuracy_score)
-    .filter((score): score is number => score !== null && score !== undefined)
-  if (!scores.length) return 0
-  return scores.reduce((sum, score) => sum + score, 0) / scores.length
-}
-
-function formatDecimal(value?: number | string | null) {
-  return Number(value ?? 0).toFixed(1)
+// A range of motion in degrees, or a dash when none was measured (never "0.0 deg").
+function romText(value: number | null) {
+  return value === null ? STAT_UNKNOWN : `${value.toFixed(1)} deg`
 }
 
 function formatRom(min?: number | null, max?: number | null) {
@@ -690,7 +675,7 @@ function openPlanWizard() {
 }
 
 function openStrokeTypeModal() {
-  const record = editableStrokeTypePatient.value
+  const record = managedPatient.value
   if (!record || isSavingStrokeType.value) return
 
   strokeTypeForm.code = strokeTypeCode.value ?? ''
@@ -701,7 +686,7 @@ function openStrokeTypeModal() {
 }
 
 async function saveStrokeType() {
-  const record = editableStrokeTypePatient.value
+  const record = managedPatient.value
   if (!record || isSavingStrokeType.value) return
 
   const { code, other } = strokeTypeForm
@@ -784,7 +769,6 @@ async function loadPatientDetail() {
 
     await Promise.all([
       patientStore.fetchPatientSessions(patientId),
-      patientStore.fetchPatientProgress(patientId),
       patientStore.fetchPatientNotes(patientId),
       exerciseStore.fetchPatientPlans(patientId),
     ])

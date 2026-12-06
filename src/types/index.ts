@@ -141,20 +141,21 @@ export interface Report {
 export interface ReportData {
   patient: Patient
   metrics: {
-    /** mean of the scored logs of completed sessions; null = nothing scored yet (shown as a dash, never 0) */
-    avg_accuracy: number | null
+    /** mean session score (share of target reps, whole percent) over completed sessions; null = nothing scored yet (shown as a dash, never 0) */
+    avg_score: number | null
     /** completed sessions only */
     total_sessions: number
-    rom_improvement: number
+    /** last minus first ROM of the exercise with the most readings in the range; null = no exercise has 2 readings (shown as a dash, never 0) */
+    rom_improvement: number | null
   }
   chart_data: {
-    rom_progress: Array<{ date: string; value: number }>
+    rom_progress: Array<{ date: string; value: number; exercise: string }>
     weekly_sessions: Array<{ week: string; value: number }>
   }
   exercise_breakdown: Array<{
     exercise_name: string
     sessions_count: number
-    avg_accuracy: number | null
+    avg_score: number | null
   }>
 }
 
