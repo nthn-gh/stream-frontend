@@ -1,49 +1,75 @@
-# STREAM v2 demo data
+# STREAM demo data (interface preview)
 
-The fixture assigns 10 fictional patients to the existing verified, active Dr. Demo Therapist. It adds plans, recent completed sessions, exercise logs, alerts, clinician notes, message threads, notifications, and progress checkpoints. It leaves the therapist, the exercise library, and the separate live-test patient untouched.
+`supabase/seed_demo.sql` fills the v2 database with one therapist's worth of realistic, **fictional** data so the
+therapist portal and the patient Android app have something to show. `supabase/remove_demo.sql` takes it all out again.
 
-## Seed the preview
+## What it creates
 
-1. Open the Supabase dashboard for STREAM v2 (`bxunyqjcjpfarjcywmlx`). Verify that `demo.therapist@example.com` has an existing verified, active therapist profile and that the seven exercise IDs from `supabase/supabase/seed.sql` are present. The script stops if either prerequisite is missing.
-2. Copy `supabase/seed_demo.sql` into a private editor buffer. In the `v_password` assignment, replace `CHANGE_ME_BEFORE_RUNNING` with a password you choose for this demo. If the password contains a single quote, escape it by doubling the quote in the SQL string. Keep the password private and never commit the edited copy.
-3. Paste the edited SQL into the v2 **SQL Editor** and run it as the database owner. The owner bypasses RLS. The inserted rows follow the same therapist assignment, message participant, and notification recipient relationships that the app policies require.
-4. Check the result counts and computed patient stats against the values below. The normal session-log trigger calculates the stats. The first run dates the fixture relative to the run time. Running the same seed again preserves the existing dates, read states, and passwords. To refresh the dates, remove the fixture and seed it again.
+One therapist (the existing **Dr. Demo Therapist**, `demo.therapist@example.com`) and 10 patients assigned to her.
+Emails use the reserved `example.com` domain: `demo.patient01@example.com` to `demo.patient10@example.com`.
 
-The account inserts follow the v2 Supabase Auth pattern and use `extensions.crypt` and `extensions.gen_salt` from pgcrypto. If a login email already exists, the seed requires a confirmed patient account and reuses it with its existing password. The seed does not create a duplicate identity or reset the password.
+| # | Name | Age | Stroke | Focus | App login | Status | Sessions |
+|---|---|---|---|---|---|---|---|
+| 1 | Lourdes Mercado | 67 | ischemic | Right-sided weakness, arm | yes | active | 14, accuracy rising 62 to 91 |
+| 2 | Ramon Villanueva | 58 | ischemic | Left arm weakness | yes | active | 10, steady 75 to 88 |
+| 3 | Teresita Bautista | 72 | hemorrhagic | Balance and walking | yes | needs_attention | 6, falling 78 to 52, none for 7 days |
+| 4 | Eduardo Ramirez | 63 | ischemic | Left hemiparesis | no | active | 7 |
+| 5 | Marites Santiago | 54 | ischemic | Shoulder stiffness | no | active | 5 |
+| 6 | Rodolfo Castillo | 70 | hemorrhagic | Right hand weakness | no | needs_attention | 2, none for 17 days |
+| 7 | Gloria Navarro | 61 | ischemic | Knee control | no | active | 8 |
+| 8 | Benedicto Salazar | 59 | ischemic | Elbow and wrist | no | active | 6 |
+| 9 | Ligaya Domingo | 76 | hemorrhagic | Balance, early recovery | no | inactive | none, draft plan only |
+| 10 | Felipe Gonzales | 49 | ischemic | Young-onset, full-arm | no | active | 4 |
 
-If the SQL Editor displays only the final result, an operator can run the complete script through `psql -v ON_ERROR_STOP=1 -f <private-sql-file>` using an existing owner connection to v2. `psql` prints all result sets, including the cleanup counts before its commit.
+Patients 1 to 3 have a real login, so the Android app can sign in as them, and they have the richest data (messages,
+notifications, progress checkpoints). Patients 4 to 10 are "invited, not yet signed up": no login, a 6-character claim
+code. The plan wizard does not let a therapist save a plan for them until they have signed up, which is the intended
+behaviour.
 
-## Logins
+Expected totals on a fresh run: 12 plans (9 active, 2 completed, 1 draft), 34 plan exercises, 62 completed sessions
+with 62 session logs, 7 alerts, 6 clinician notes, 13 messages, 8 notifications, 9 progress checkpoints.
 
-| Client | Email | Password |
-| --- | --- | --- |
-| Therapist portal | `demo.therapist@example.com` | Existing therapist password |
-| Android, Lourdes Mercado | `demo.patient01@example.com` | Operator-chosen seed password |
-| Android, Ramon Villanueva | `demo.patient02@example.com` | Operator-chosen seed password |
-| Android, Teresita Bautista | `demo.patient03@example.com` | Operator-chosen seed password |
+## How to run it
 
-`demo.patient04@example.com` through `demo.patient10@example.com` start as invitations. Each receives a unique six-character claim code using the portal's alphabet. Their records have no app login on a fresh seed. Lourdes has improving accuracy, Ramon has steady accuracy, and Teresita has declining accuracy with no session in the most recent six days.
+1. Open `supabase/seed_demo.sql` and change `v_password` near the top to a password of your choice (at least 12
+   characters). It becomes the password of the three demo patient logins. **Do not commit it.** The script refuses to
+   run while the placeholder is still there.
+2. Paste the whole file into the Supabase SQL editor and run it. It is one transaction: if anything fails, nothing is
+   written. Running it twice is safe; existing rows are skipped.
+3. Sign in as `demo.patient01@example.com` (or 02, 03) in the Android app, or as the therapist in the portal.
 
-## Expected counts on a fresh seed
+## How to remove it
 
-| Table or group | Rows |
-| --- | ---: |
-| `patients` | 10 assigned, 3 linked and 7 unlinked |
-| `auth.users`, `auth.identities`, `public.users` | 3 each when all logins are new |
-| `exercise_plans` | 11 total, 8 active, 2 completed, 1 draft |
-| `plan_exercises` | 36 |
-| `sessions` | 58 completed, in patient order 14, 10, 6, 6, 4, 2, 5, 3, 0, 8 |
-| `session_logs` | 58, one per session |
-| `alerts` | 6, 4 unresolved and 2 resolved |
-| `session_notes` | 6 across 4 patients |
-| `messages` | 13 across 3 threads |
-| `notifications` | 8, one unread per linked patient |
-| `progress_metrics` | 9, three checkpoints per linked patient |
+Run `supabase/remove_demo.sql`. It deletes only rows tied to `demo.patientNN@example.com`. Dr. Demo Therapist, Test
+Patient and every other patient are left alone. The last query lists what is left; every line should read 0.
 
-Alerts have a `resolved` field. Message reads use `read_at`. Notifications have a `read` field. The fixture inserts the intended open low-performance alerts before the session logs so the live trigger can recognize the existing alerts. Progress metrics use the simple v2 table and contain synthetic scores for display.
+## Things to know
 
-## Remove the preview
+- **Not audited.** The seed runs as the database owner and writes rows directly, so none of it appears in
+  `admin_audit_log`, and it ignores row-level security while it runs. The data itself follows the access rules:
+  each demo patient sees only their own rows and Test Patient sees none of it (checked with simulated roles).
+- **Statistics are computed, not typed in.** Totals, average accuracy, streak, last session and adherence come from
+  the database triggers. The adherence figure uses the old formula (sessions divided by days since enrolment), so it is
+  not a clinical adherence rate. Streaks count UTC days and only run up to today.
+- **Two alerts are raised by the database.** Low-accuracy sessions for patients 3 and 6 make the trigger create
+  `low_performance` alerts; the seed adds the rest.
+- **Patients can read their clinician notes** (existing access rule), so the notes are written to be read by them.
+- **Times are relative to the moment you run it.** Everything is in the past; run it again after removal to refresh.
+- **Live tests.** `e2e-live` was written for a database with one patient. Run `remove_demo.sql` before rerunning it.
+- **Not for real patient data.** Use it on a database that holds only test accounts.
 
-Run `supabase/remove_demo.sql` as the database owner in the same v2 SQL Editor. Its final result should show `0` in every row. It scopes removal to the exact ten emails and reserved demo patient IDs. It also removes later activity attached to those demo profiles, notifications sent to demo-owned accounts, and messages between those accounts and the demo therapist. Pre-existing logins reused by the seed keep their accounts and unrelated communications. The cleanup checks for cross-patient references and rolls back if it encounters a conflicting dependency.
+## Local test (how it was checked)
 
-The v2 schema cascades patient-owned records, plan exercises, session logs, and session notes. It sets `sessions.plan_id` to null on plan deletion and keeps references from messages and notifications to `public.users` until those rows are deleted. Cleanup removes the scoped dependents explicitly before deleting the demo-owned Auth identities and accounts. Their `public.users` rows are removed by the Auth foreign key cascade.
+`ops/local/stub_supabase.sql`, `ops/local/stub_auth_demo.sql`, the migrations in `supabase/supabase/migrations/` and
+`supabase/supabase/seed.sql` on a throwaway Postgres 16, plus a verified and active Dr. Demo Therapist and Test Patient. Results: the first run gives the
+counts above; a second run changes nothing; no null status or accuracy, nothing in the future, patient statistics match
+the real data; a failure after four patients were inserted leaves zero rows; removal leaves exactly the therapist and
+Test Patient; reseeding after removal works.
+
+## Which scripts are the real ones
+
+`supabase/seed_demo.sql` and `supabase/remove_demo.sql` are the scripts that produced the rows now in v2 (ids are
+`md5('stream-demo:...')`). An older seed and remove script that used a different id scheme was replaced by these on 2026-12-06 and
+never ran against v2. The remove script is scoped to `demo.patientNN@example.com`; on 2026-12-06 a read-only count showed it would
+touch exactly the 10 demo patients and their rows, including 5 extra sessions the Android app logged for `demo.patient01`, and none of
+Test Patient's data. It was not run.

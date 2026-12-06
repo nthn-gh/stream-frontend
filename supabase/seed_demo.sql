@@ -1,367 +1,362 @@
--- Run as the database owner on STREAM v2. RLS is bypassed by that role.
--- The stable IDs below identify this fixture and are shared with remove_demo.sql.
-begin;
-select pg_advisory_xact_lock(hashtextextended('stream-demo-v2', 0));
+-- STREAM v2 DEMO DATA: 1 therapist (existing) + 10 fictional patients, for interface previews.
+--
+-- WHAT IT CREATES (fresh run): 10 patients assigned to the demo therapist (3 with app logins, 7 "invited, not yet
+-- signed up"), their plans, completed sessions with logs, alerts, clinician notes, messages, notifications and
+-- progress checkpoints. Patient statistics are NOT written here: the database triggers compute them.
+--
+-- HOW TO RUN: paste this whole file into the Supabase SQL editor (runs as the database owner, ignores RLS).
+--   1. Change v_password below. It is the password of the 3 demo patient logins. Never commit a real password.
+--   2. Run the file. It is ONE transaction: if anything fails, nothing is written.
+--   3. Running it again is safe: every row has a fixed id and is skipped if it already exists.
+-- HOW TO REMOVE: run supabase/remove_demo.sql. It only touches rows tagged demo.patientNN@example.com.
+--
+-- NOTES
+--  * Everything is inserted directly, so none of it appears in admin_audit_log.
+--  * Dates are relative to now(), so the preview always looks current. Nothing is in the future.
+--  * Not for a database that holds real patients. Names are fictional; emails use the reserved example.com domain.
 
 do $seed$
 declare
+  v_password        text := 'CHANGE_ME_BEFORE_RUNNING';
   v_therapist_email text := 'demo.therapist@example.com';
-  v_password text := 'CHANGE_ME_BEFORE_RUNNING';
-  v_now timestamptz := now();
-  v_today date := current_date;
-  v_therapist_id uuid;
-  v_therapist_user_id uuid;
-  v_patient record;
-  v_plan record;
-  v_item record;
-  v_email text;
-  v_patient_id uuid;
-  v_user_id uuid;
-  v_plan_id uuid;
-  v_session_id uuid;
-  v_claim_code text;
-  v_claim_alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  v_exercises constant uuid[] := array[
-    '143d5922-5ab2-4492-a889-157ba3feabac', -- Elbow Extension
-    '28fa63c5-6040-48c2-b140-3627aaf4d648', -- Standing Balance
-    '86f4a712-3427-4f8f-a2cf-844f79b08beb', -- Shoulder Flexion
-    '8e494f76-c589-4bd4-9589-e529c54b5b37', -- Knee Extension
-    '9e8b1f2b-5f16-4bfb-b312-6283cb7b834a', -- Neck Rotation
-    'a620e1c6-e030-4e56-b480-4f282df1dff1', -- Balance Training
-    'ad26ad46-c263-4d8f-a8ce-71cec1a4bb05'  -- Ankle Dorsiflexion
-  ]::uuid[];
-  v_exercise_id uuid;
-  v_start timestamptz;
-  v_finish timestamptz;
-  v_accuracy integer;
-  v_rom integer;
-  v_reps integer;
-  v_duration integer;
-  v_status text;
-  v_feedback text;
+
+  v_tp     uuid;    -- therapist_profiles.id
+  v_tu     uuid;    -- therapist users.id
+  v_tname  text;
+  r        record;
+  x        record;
+  v_pid    uuid;
+  v_uid    uuid;
+  v_email  text;
+  v_plan   uuid;
+  v_old    uuid;
+  v_ex     uuid;
+  v_diff   text;
+  v_name   text;
+  v_k      int;
+  v_i      int;
+  v_n      int;
+  v_nex    int;
+  v_d      int;
+  v_h      int;
+  v_acc    numeric;
+  v_rom    numeric;
+  v_reps   int;
+  v_dur    int;
+  v_done   timestamptz;
+  v_sid    uuid;
+  v_start  int;
 begin
-  if v_password is null or btrim(v_password) in ('', 'CHANGE_ME_BEFORE_RUNNING') then
-    raise exception 'Choose a demo password in a private copy of the seed first';
+  if v_password = 'CHANGE_ME_BEFORE_RUNNING' then
+    raise exception 'Set v_password at the top of this script before running it.';
+  end if;
+  if length(v_password) < 12 then
+    raise exception 'v_password must be at least 12 characters.';
   end if;
 
-  select tp.id, u.id into v_therapist_id, v_therapist_user_id
+  select tp.id, tp.user_id, tp.name into v_tp, v_tu, v_tname
   from public.therapist_profiles tp
   join public.users u on u.id = tp.user_id
-  where lower(u.email) = lower(v_therapist_email) and u.role = 'therapist'
+  where lower(u.email) = lower(v_therapist_email)
     and tp.is_active and tp.verification_status = 'verified';
-  if not found then
-    raise exception 'A verified, active therapist is required for %', v_therapist_email;
-  end if;
-  if (select count(*) from public.exercises where id = any(v_exercises)) <> cardinality(v_exercises) then
-    raise exception 'The seven v2 exercise-library IDs are required; load the v2 exercise seed first';
+  if v_tp is null then
+    raise exception 'No verified, active therapist found for %', v_therapist_email;
   end if;
 
-  for v_patient in
-    select * from (values
-      (1, 'Lourdes Mercado',    67, 'ischemic',    'Right-sided weakness, arm focus',  'active',
-       array[20,18,16,14,12,10,8,6,5,4,3,2,1,0], array[62,65,67,69,71,73,75,78,80,82,84,87,89,91]),
-      (2, 'Ramon Villanueva',    58, 'ischemic',    'Left arm weakness',               'active',
-       array[20,18,16,13,11,8,6,4,2,0], array[77,82,75,84,79,87,83,88,81,85]),
-      (3, 'Teresita Bautista',   72, 'hemorrhagic', 'Balance and walking',             'needs_attention',
-       array[20,17,14,11,8,7], array[83,78,71,65,59,54]),
-      (4, 'Eduardo Ramirez',     63, 'ischemic',    'Left hemiparesis',                'active',
-       array[19,15,11,7,4,1], array[71,55,68,74,84,81]),
-      (5, 'Marites Santiago',    54, 'ischemic',    'Shoulder stiffness',              'active',
-       array[18,12,7,2], array[78,81,87,89]),
-      (6, 'Rodolfo Castillo',    70, 'hemorrhagic', 'Right hand weakness',             'needs_attention',
-       array[19,16], array[64,55]),
-      (7, 'Gloria Navarro',      61, 'ischemic',    'Knee control after stroke',       'active',
-       array[19,14,10,6,2], array[73,77,71,82,86]),
-      (8, 'Benedicto Salazar',   59, 'ischemic',    'Elbow and wrist recovery',        'active',
-       array[15,8,3], array[83,80,89]),
-      (9, 'Ligaya Domingo',      76, 'hemorrhagic', 'Balance, early recovery',         'inactive',
-       array[]::integer[], array[]::integer[]),
-      (10, 'Felipe Gonzales',    49, 'ischemic',    'Young-onset stroke, full-arm rehab', 'active',
-       array[20,17,14,11,8,6,3,0], array[73,80,85,82,91,88,93,95])
-    ) as p(n, full_name, age, stroke_type, condition, status, days_ago, scores)
-  loop
-    v_email := 'demo.patient' || lpad(v_patient.n::text, 2, '0') || '@example.com';
-    v_patient_id := md5('stream-demo-v2:patient:' || v_patient.n)::uuid;
-    v_user_id := null;
-    v_claim_code := null;
-
-    if exists (
-      select 1 from public.patients p
-      where (lower(p.email) = v_email and p.id <> v_patient_id)
-         or (p.id = v_patient_id and (lower(p.email) <> v_email
-                                      or p.therapist_id is distinct from v_therapist_id))
-    ) then
-      raise exception 'Existing patient conflicts with the demo reservation for %', v_email;
+  for x in select unnest(array['Elbow Extension','Shoulder Flexion','Neck Rotation','Knee Extension',
+                               'Standing Balance','Balance Training','Ankle Dorsiflexion']) as nm loop
+    if not exists (select 1 from public.exercises where lower(name) = lower(x.nm)) then
+      raise exception 'Exercise "%" is missing; load supabase/seed.sql first.', x.nm;
     end if;
+  end loop;
 
-    if v_patient.n <= 3 then
-      select a.id into v_user_id from auth.users a where lower(a.email) = v_email;
-      if not found then
+  -- ------------------------------------------------------------------ the 10 patients
+  for r in
+    select * from (values
+      -- n, name, age, stroke, condition, app login, status, enrolled days ago, acc start, acc end, rom start, rom end,
+      -- days ago of each completed session, plan name, plan exercises, plan kind
+      ( 1, 'Lourdes Mercado',   67, 'ischemic',    'Right-sided weakness, arm focus',          true,  'active',          34, 62, 91,  72, 128,
+        array[20,18,17,15,13,12,10,9,7,6,4,2,1,0], 'Right Arm Recovery - Phase 2',
+        array['Shoulder Flexion','Elbow Extension','Neck Rotation'], 'active'),
+      ( 2, 'Ramon Villanueva',  58, 'ischemic',    'Left arm weakness',                        true,  'active',          28, 75, 88,  80,  98,
+        array[19,16,14,12,10,8,6,3,1,0], 'Left Arm Strength Plan',
+        array['Elbow Extension','Shoulder Flexion','Neck Rotation'], 'active'),
+      ( 3, 'Teresita Bautista', 72, 'hemorrhagic', 'Balance and walking',                      true,  'needs_attention', 40, 78, 52,  90,  70,
+        array[20,18,15,12,9,7], 'Balance and Gait Plan',
+        array['Standing Balance','Balance Training','Ankle Dorsiflexion'], 'active'),
+      ( 4, 'Eduardo Ramirez',   63, 'ischemic',    'Left hemiparesis',                         false, 'active',          25, 66, 84,  70,  96,
+        array[18,16,13,10,8,5,2], 'Full Body Mobility',
+        array['Shoulder Flexion','Elbow Extension','Knee Extension','Neck Rotation'], 'active'),
+      ( 5, 'Marites Santiago',  54, 'ischemic',    'Shoulder stiffness',                       false, 'active',          22, 70, 86,  75, 105,
+        array[17,14,11,7,3], 'Shoulder Mobility Plan',
+        array['Shoulder Flexion','Neck Rotation','Elbow Extension'], 'active'),
+      ( 6, 'Rodolfo Castillo',  70, 'hemorrhagic', 'Right hand weakness',                      false, 'needs_attention', 30, 52, 48,  65,  62,
+        array[19,17], 'Hand and Arm Basics',
+        array['Elbow Extension','Shoulder Flexion'], 'active'),
+      ( 7, 'Gloria Navarro',    61, 'ischemic',    'Knee control after stroke',                false, 'active',          26, 68, 90,  60,  95,
+        array[20,18,16,13,11,8,5,1], 'Leg Strength and Balance',
+        array['Knee Extension','Ankle Dorsiflexion','Standing Balance'], 'active'),
+      ( 8, 'Benedicto Salazar', 59, 'ischemic',    'Elbow and wrist recovery',                 false, 'active',          19, 72, 87,  85, 112,
+        array[15,12,10,7,4,1], 'Elbow Recovery Plan',
+        array['Elbow Extension','Shoulder Flexion','Neck Rotation'], 'active'),
+      ( 9, 'Ligaya Domingo',    76, 'hemorrhagic', 'Balance, early recovery',                  false, 'inactive',        10, 60, 60,  60,  60,
+        array[]::int[], 'Gentle Balance Starter',
+        array['Standing Balance','Ankle Dorsiflexion'], 'draft'),
+      (10, 'Felipe Gonzales',   49, 'ischemic',    'Young-onset stroke, full-arm rehab',       false, 'active',          14, 74, 93,  90, 135,
+        array[10,8,5,2], 'Full Arm Rehab - Week 2',
+        array['Shoulder Flexion','Elbow Extension','Knee Extension','Balance Training'], 'active')
+    ) as t(n, name, age, stroke, cond, linked, status, enrolled, acc0, acc1, rom0, rom1,
+           days, plan_name, plan_ex, plan_kind)
+    order by n
+  loop
+    v_pid   := md5('stream-demo:patient:' || r.n)::uuid;
+    v_email := format('demo.patient%s@example.com', lpad(r.n::text, 2, '0'));
+    v_uid   := null;
+
+    -- App login for patients that "have signed up".
+    if r.linked then
+      select id into v_uid from auth.users where email = v_email;
+      if v_uid is null then
+        v_uid := md5('stream-demo:user:' || r.n)::uuid;
         insert into auth.users (
-          id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+          instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
           raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
           confirmation_token, recovery_token, email_change, email_change_token_new,
           email_change_token_current, phone_change, phone_change_token, reauthentication_token
-        )
-        select md5('stream-demo-v2:auth:' || v_patient.n)::uuid,
-               '00000000-0000-0000-0000-000000000000'::uuid, 'authenticated', 'authenticated', v_email,
-               extensions.crypt(v_password, extensions.gen_salt('bf')), v_now,
-               '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, v_now, v_now,
-               '', '', '', '', '', '', '', ''
-        where not exists (select 1 from auth.users a where lower(a.email) = v_email)
-        returning id into v_user_id;
-        if v_user_id is null then
-          raise exception 'Auth email % was created concurrently; rerun the seed', v_email;
-        end if;
+        ) values (
+          '00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated', v_email,
+          extensions.crypt(v_password, extensions.gen_salt('bf')), now(),
+          '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(),
+          '', '', '', '', '', '', '', ''
+        );
+        insert into auth.identities (id, user_id, provider_id, provider, identity_data,
+                                     last_sign_in_at, created_at, updated_at)
+        values (gen_random_uuid(), v_uid, v_uid::text, 'email',
+                jsonb_build_object('sub', v_uid::text, 'email', v_email, 'email_verified', true),
+                now(), now(), now());
+      end if;
+      -- handle_new_user normally creates this row; make sure it exists and carries the name.
+      insert into public.users (id, email, role) values (v_uid, v_email, 'patient')
+        on conflict (id) do nothing;
+      update public.users set full_name = r.name where id = v_uid and full_name is distinct from r.name;
+    end if;
 
-        insert into auth.identities (user_id, provider, provider_id, identity_data, created_at, updated_at)
-        values (v_user_id, 'email', v_user_id::text,
-                jsonb_build_object('sub', v_user_id::text, 'email', v_email, 'email_verified', true),
-                v_now, v_now);
+    insert into public.patients (id, user_id, name, email, age, stroke_type, condition, enrolled_date,
+                                 status, therapist_id, claim_code, created_at)
+    values (v_pid, v_uid, r.name, v_email, r.age, r.stroke, r.cond, current_date - r.enrolled,
+            r.status, v_tp,
+            case when r.linked then null else upper(substr(md5('stream-demo:claim:' || r.n), 1, 6)) end,
+            now() - make_interval(days => r.enrolled))
+    on conflict (id) do nothing;
 
-        -- The auth insert trigger creates public.users. Set the name only on a new login.
-        update public.users set full_name = v_patient.full_name where id = v_user_id and role = 'patient';
-      end if;
-      if not exists (
-        select 1 from public.users u join auth.users a on a.id = u.id
-        where u.id = v_user_id and u.role = 'patient' and lower(u.email) = v_email
-          and a.email_confirmed_at is not null
-      ) then
-        raise exception 'Expected a confirmed patient login and public profile for %', v_email;
-      end if;
-      if exists (
-        select 1 from public.patients p
-        where (p.user_id = v_user_id and p.id <> v_patient_id)
-           or (p.id = v_patient_id and p.user_id is distinct from v_user_id)
-      ) then
-        raise exception 'The login for % is linked to a different patient', v_email;
-      end if;
-    elsif not exists (select 1 from public.patients where id = v_patient_id) then
-      loop
-        select string_agg(substr(v_claim_alphabet, 1 + floor(random() * length(v_claim_alphabet))::int, 1), '' order by i)
-        into v_claim_code from generate_series(1, 6) as g(i);
-        exit when not exists (select 1 from public.patients where claim_code = v_claim_code);
+    -- ---------------------------------------------------------------- plan
+    v_start := coalesce((select max(d) from unnest(r.days) d), 7) + 1;
+    v_plan  := md5('stream-demo:plan:' || r.n || ':main')::uuid;
+    insert into public.exercise_plans (id, patient_id, therapist_id, name, start_date, end_date, status,
+                                       created_at, updated_at)
+    values (v_plan, v_pid, v_tp, r.plan_name,
+            case when r.plan_kind = 'draft' then current_date + 1  else current_date - v_start end,
+            case when r.plan_kind = 'draft' then current_date + 28 else current_date + 21 end,
+            r.plan_kind,
+            case when r.plan_kind = 'draft' then now() - interval '1 day' else now() - make_interval(days => v_start) end,
+            now())
+    on conflict (id) do nothing;
+
+    v_k := 0;
+    foreach v_name in array r.plan_ex loop
+      v_k := v_k + 1;
+      select id, difficulty into v_ex, v_diff from public.exercises where lower(name) = lower(v_name);
+      insert into public.plan_exercises (id, plan_id, exercise_id, sets, reps, duration_minutes, difficulty,
+                                         special_instructions, "order", rom_min_degrees, rom_max_degrees,
+                                         duration_seconds)
+      values (md5('stream-demo:pe:' || v_plan || ':' || v_k)::uuid, v_plan, v_ex,
+              (array[3,3,2,2])[v_k], (array[10,10,12,8])[v_k], 5, v_diff,
+              case lower(v_name)
+                when 'shoulder flexion'   then 'Raise the arm slowly to shoulder height. Keep the shoulder relaxed and do not shrug.'
+                when 'elbow extension'    then 'Straighten the elbow slowly and hold for two seconds at the end.'
+                when 'neck rotation'      then 'Turn the head gently to each side. Stop if you feel dizzy.'
+                when 'knee extension'     then 'Straighten the knee while seated. Hold for two seconds, then lower slowly.'
+                when 'standing balance'   then 'Stand beside a sturdy surface and hold on if needed. Lift one foot slightly.'
+                when 'balance training'   then 'Stay near a wall for support. Shift your weight slowly from side to side.'
+                when 'ankle dorsiflexion' then 'Pull the toes toward the shin and hold for two seconds.'
+              end,
+              v_k,
+              case lower(v_name) when 'shoulder flexion' then 20 when 'elbow extension' then 30 end,
+              case lower(v_name) when 'shoulder flexion' then 120 when 'elbow extension' then 140 end,
+              300)
+      on conflict (id) do nothing;
+    end loop;
+
+    -- An older, finished plan for two of the patients.
+    if r.n in (3, 6) then
+      v_old := md5('stream-demo:plan:' || r.n || ':older')::uuid;
+      insert into public.exercise_plans (id, patient_id, therapist_id, name, start_date, end_date, status,
+                                         created_at, updated_at)
+      values (v_old, v_pid, v_tp, case when r.n = 3 then 'Seated Warm-up Plan' else 'Introductory Arm Plan' end,
+              current_date - 55, current_date - 23, 'completed', now() - interval '55 days', now() - interval '23 days')
+      on conflict (id) do nothing;
+      v_k := 0;
+      foreach v_name in array (case when r.n = 3 then array['Ankle Dorsiflexion','Knee Extension']
+                                    else array['Neck Rotation','Shoulder Flexion'] end) loop
+        v_k := v_k + 1;
+        select id, difficulty into v_ex, v_diff from public.exercises where lower(name) = lower(v_name);
+        insert into public.plan_exercises (id, plan_id, exercise_id, sets, reps, duration_minutes, difficulty,
+                                           "order", duration_seconds)
+        values (md5('stream-demo:pe:' || v_old || ':' || v_k)::uuid, v_old, v_ex, 2, 8, 5, v_diff, v_k, 300)
+        on conflict (id) do nothing;
       end loop;
     end if;
 
-    insert into public.patients (id, user_id, therapist_id, name, email, age, stroke_type, condition,
-                                 enrolled_date, status, claim_code, created_at, updated_at)
-    values (v_patient_id, v_user_id, v_therapist_id, v_patient.full_name, v_email, v_patient.age,
-            v_patient.stroke_type, v_patient.condition, v_today - 20, v_patient.status,
-            v_claim_code, v_now - interval '20 days', v_now)
-    on conflict (id) do nothing;
-
-    for v_plan in
-      select * from (values
-        (1, 'active', 'Upper-limb control',     20, 0, array[1,3,5,2]),
-        (2, 'active', 'Left arm mobility',      20, 0, array[1,3,5]),
-        (3, 'active', 'Balance and walking',    14, 0, array[2,4,6,7]),
-        (3, 'completed', 'Supported balance',  20, 15, array[2,4,7]),
-        (4, 'active', 'Left-side mobility',     20, 0, array[1,3,4]),
-        (5, 'active', 'Shoulder movement',      20, 0, array[3,1,5]),
-        (6, 'completed', 'Arm control review',  20, 15, array[1,3,5]),
-        (7, 'active', 'Knee and stance control',20, 0, array[4,7,6]),
-        (8, 'active', 'Elbow and wrist review', 20, 0, array[1,3,5]),
-        (9, 'draft', 'Introductory balance',     8, 0, array[2,4,7]),
-        (10, 'active', 'Full-arm recovery',     20, 0, array[3,1,5,6])
-      ) as pl(n, status, name, start_ago, end_ago, exercise_slots)
-      where pl.n = v_patient.n
-    loop
-      v_plan_id := md5('stream-demo-v2:plan:' || v_patient.n || ':' || v_plan.status)::uuid;
-      if exists (
-        select 1 from public.exercise_plans p where p.id = v_plan_id
-          and (p.patient_id <> v_patient_id or p.therapist_id <> v_therapist_id)
-      ) then
-        raise exception 'Existing plan conflicts with the demo reservation for %', v_email;
+    -- ---------------------------------------------------------------- completed sessions and their logs
+    v_n   := cardinality(r.days);
+    v_nex := cardinality(r.plan_ex);
+    for v_i in 1..v_n loop
+      v_d := r.days[v_i];
+      v_h := get_byte(decode(md5('time:' || r.n || ':' || v_i), 'hex'), 0);
+      v_done := ((current_date - v_d)::timestamp + make_interval(hours => 1 + v_h % 9, mins => v_h % 60))
+                at time zone 'UTC';
+      if v_done > now() - interval '30 minutes' then
+        v_done := now() - interval '30 minutes';
       end if;
-      insert into public.exercise_plans (id, patient_id, therapist_id, name, start_date, end_date, status, created_at, updated_at)
-      values (v_plan_id, v_patient_id, v_therapist_id, v_plan.name, v_today - v_plan.start_ago,
-              v_today - v_plan.end_ago, v_plan.status, v_now - make_interval(days => v_plan.start_ago), v_now)
-      on conflict (id) do nothing;
+      v_name := r.plan_ex[1 + (v_i - 1) % v_nex];
+      select id into v_ex from public.exercises where lower(name) = lower(v_name);
+      v_acc := round(greatest(40, least(99,
+                 r.acc0 + (r.acc1 - r.acc0) * (v_i - 1)::numeric / greatest(v_n - 1, 1)
+                 + (get_byte(decode(md5('acc:' || r.n || ':' || v_i), 'hex'), 0) % 9 - 4))), 1);
+      v_rom := round(r.rom0 + (r.rom1 - r.rom0) * (v_i - 1)::numeric / greatest(v_n - 1, 1)
+                 + (get_byte(decode(md5('rom:' || r.n || ':' || v_i), 'hex'), 0) % 13 - 6), 1);
+      v_reps := greatest(5, (array[10,10,12,8])[1 + (v_i - 1) % v_nex]
+                 - get_byte(decode(md5('rep:' || r.n || ':' || v_i), 'hex'), 0) % 3);
+      v_dur := 45 + get_byte(decode(md5('dur:' || r.n || ':' || v_i), 'hex'), 0) % 120;
+      v_sid := md5('stream-demo:session:' || r.n || ':' || v_i)::uuid;
 
-      insert into public.plan_exercises (id, plan_id, exercise_id, sets, reps, duration_minutes,
-                                         duration_seconds, difficulty, "order", special_instructions)
-      select md5('stream-demo-v2:plan-exercise:' || v_plan_id || ':' || slot.position)::uuid,
-             v_plan_id, e.id, 2, 8 + 2 * (slot.position::int % 2), 2, 120, e.difficulty,
-             slot.position::int - 1,
-             (array['Use the setup from the last clinic visit.', 'Keep the pace comfortable.',
-                    'Record how this felt for the next check-in.', 'Review form at the next visit.'])[slot.position::int]
-      from unnest(v_plan.exercise_slots) with ordinality as slot(exercise_index, position)
-      join public.exercises e on e.id = v_exercises[slot.exercise_index]
-      on conflict (id) do nothing;
-    end loop;
-
-    -- One open low-performance alert for each below-threshold patient keeps the normal
-    -- session-log trigger from creating a second open alert while this fixture is inserted.
-    for v_item in
-      select * from (values
-        (3, 1, 7, 'low_performance', 'moderate', 'Recent balance sessions scored below the previous week.', false),
-        (3, 2, 2, 'missed_session', 'high', 'No session logged in the last six days. Check in with the patient.', false),
-        (6, 1, 15, 'low_performance', 'low', 'The second arm session showed more difficulty with control.', false),
-        (6, 2, 9, 'missed_session', 'moderate', 'Scheduled follow-up was missed. A check-in was recorded.', true),
-        (9, 1, 5, 'missed_session', 'low', 'No baseline session recorded; confirm availability.', false),
-        (9, 2, 10, 'missed_session', 'low', 'Initial session postponed after the intake call.', true)
-      ) as a(n, slot, days_ago, type, priority, message, resolved)
-      where a.n = v_patient.n
-    loop
-      insert into public.alerts (id, patient_id, type, priority, message, resolved, created_at, resolved_at)
-      values (md5('stream-demo-v2:alert:' || v_patient.n || ':' || v_item.slot)::uuid, v_patient_id,
-              v_item.type, v_item.priority, v_item.message, v_item.resolved,
-              v_now - make_interval(days => v_item.days_ago),
-              case when v_item.resolved then v_now - make_interval(days => v_item.days_ago - 1) end)
-      on conflict (id) do nothing;
-    end loop;
-
-    for v_j in 1..cardinality(v_patient.days_ago) loop
-      v_status := case when v_patient.n = 6 or (v_patient.n = 3 and v_j <= 2)
-                       then 'completed' else 'active' end;
-      v_plan_id := md5('stream-demo-v2:plan:' || v_patient.n || ':' || v_status)::uuid;
-      v_session_id := md5('stream-demo-v2:session:' || v_patient.n || ':' || v_j)::uuid;
-      if exists (select 1 from public.sessions s where s.id = v_session_id and s.patient_id <> v_patient_id) then
-        raise exception 'Existing session conflicts with the demo reservation for %', v_email;
-      end if;
-      select pe.exercise_id, pe.sets * pe.reps, pe.duration_seconds
-      into v_exercise_id, v_reps, v_duration
-      from public.plan_exercises pe where pe.plan_id = v_plan_id
-      order by pe."order", pe.id
-      offset ((v_j - 1) % (select count(*) from public.plan_exercises where plan_id = v_plan_id))
-      limit 1;
-      v_finish := v_now - make_interval(days => v_patient.days_ago[v_j]);
-      v_start := v_finish - make_interval(secs => v_duration);
-      v_accuracy := v_patient.scores[v_j];
-      v_rom := 60 + v_patient.n * 3 + (v_j - 1) * 6;
-      v_feedback := case
-        when v_accuracy < 60 then 'Several reps needed a pause; review at the next check-in.'
-        when v_accuracy < 75 then 'Completed at a steady pace with a few corrections.'
-        when v_j % 2 = 0 then 'Good control through most repetitions.'
-        else 'Movement was smooth and the set stayed consistent.' end;
-
-      insert into public.sessions (id, patient_id, plan_id, exercise_id, status, started_at,
-                                   completed_at, reps_completed, duration_seconds, created_at)
-      values (v_session_id, v_patient_id, v_plan_id, v_exercise_id, 'completed', v_start,
-              v_finish, v_reps, v_duration, v_start)
+      insert into public.sessions (id, patient_id, exercise_id, reps_completed, created_at, plan_id,
+                                   started_at, completed_at, status, duration_seconds)
+      values (v_sid, v_pid, v_ex, v_reps, v_done - make_interval(secs => v_dur), v_plan,
+              v_done - make_interval(secs => v_dur), v_done, 'completed', v_dur)
       on conflict (id) do nothing;
 
       insert into public.session_logs (id, session_id, exercise_id, reps_completed, accuracy_score,
                                        range_of_motion, notes, created_at)
-      values (md5('stream-demo-v2:session-log:' || v_session_id)::uuid, v_session_id, v_exercise_id,
-              v_reps, v_accuracy, v_rom, v_feedback, v_finish)
+      values (md5('stream-demo:log:' || r.n || ':' || v_i)::uuid, v_sid, v_ex, v_reps, v_acc, v_rom,
+              (array['Good form throughout.', 'Move your full arm into frame', 'Slow down at the end of the movement.',
+                     'Keep your shoulder relaxed.', 'Great range of motion today.', 'Reached target reps.']
+              )[1 + get_byte(decode(md5('note:' || r.n || ':' || v_i), 'hex'), 0) % 6],
+              v_done)
       on conflict (id) do nothing;
-
-      if v_patient.n <= 3 and v_j in (1, (cardinality(v_patient.days_ago) + 1) / 2, cardinality(v_patient.days_ago)) then
-        insert into public.progress_metrics (id, patient_id, date, rom_degrees, strength_score, balance_score,
-                                             adherence_percent, created_at)
-        values (md5('stream-demo-v2:metric:' || v_session_id)::uuid, v_patient_id, v_finish::date,
-                v_rom, 45 + v_patient.n * 3 + v_j, 48 + v_patient.n * 4 + v_j,
-                round(100.0 * v_j / greatest(1, 21 - v_patient.days_ago[v_j]))::int, v_finish)
-        on conflict (id) do nothing;
-      end if;
     end loop;
 
-    for v_item in
+    -- ---------------------------------------------------------------- clinician notes
+    for x in
       select * from (values
-        (1, 4, 'More consistent pacing during elbow work. Review shoulder control at the next visit.'),
-        (1, 12, 'Reported better confidence with the home routine. Discuss goals at the next visit.'),
-        (2, 8, 'Left arm work was completed with a steady cadence. No change to the plan today.'),
-        (3, 3, 'Reviewed balance practice during the check-in. Patient reported fatigue near the end.'),
-        (3, 6, 'Scores declined and follow-up is due. Confirm how the home routine is going.'),
-        (6, 2, 'Patient paused the routine after the second session. A follow-up call is planned.')
-      ) as sn(n, session_slot, note)
-      where sn.n = v_patient.n
+        (1, 1, greatest(1, 14 - 4), 'Good active range at the elbow. Mild compensation at the shoulder; cued to keep the trunk upright. Continue the current plan.', 9),
+        (1, 2, 14,                  'Accuracy is improving week over week. Add a short hold at end range next session.', 1),
+        (2, 1, 10,                  'Consistent effort. Reports morning stiffness, so a short warm-up was added before each session.', 2),
+        (3, 1, 4,                   'Reports dizziness on standing. Balance exercises paused for now; will call the patient and review at the next visit.', 8),
+        (3, 2, 6,                   'No sessions this week. Follow-up call planned. Consider a shorter, seated session.', 1),
+        (6, 1, 2,                   'Only two sessions completed. Hand grip effort is limited; discussed barriers such as transport. Follow up in clinic.', 14)
+      ) as nt(n, seq, session_idx, note, days_ago)
+      where nt.n = r.n
     loop
-      v_session_id := md5('stream-demo-v2:session:' || v_patient.n || ':' || v_item.session_slot)::uuid;
       insert into public.session_notes (id, patient_id, therapist_id, session_id, note, created_at)
-      select md5('stream-demo-v2:note:' || s.id)::uuid, v_patient_id, v_therapist_id, s.id, v_item.note, s.completed_at
-      from public.sessions s where s.id = v_session_id
-      on conflict (id) do nothing;
-    end loop;
-
-    for v_item in
-      select * from (values
-        (1, 1, 17, true,  true,  'Hello Lourdes, your plan is ready. Let me know how the first sessions feel.'),
-        (1, 2, 16, false, true,  'Salamat po, Doc. Natapos ko na ang first session.'),
-        (1, 3, 7,  true,  true,  'Thanks for the update. Your pacing is getting more consistent.'),
-        (1, 4, 4,  false, true,  'Mas komportable na po ako sa exercises this week.'),
-        (1, 5, 1,  true,  false, 'Good to hear. We can review your progress at our next call.'),
-        (2, 1, 15, true,  true,  'Hi Ramon, I added your left arm plan. Have you had a chance to open it?'),
-        (2, 2, 14, false, true,  'Yes po. I can see the exercises on my phone.'),
-        (2, 3, 6,  true,  false, 'Great, Ramon. Let me know if you want to review any of the movements.'),
-        (2, 4, 1,  false, false, 'Thank you. I can go over them with you at our next appointment.'),
-        (3, 1, 12, true,  true,  'Hello Teresita, how did the new balance plan feel?'),
-        (3, 2, 8,  false, true,  'Medyo napagod po ako. Can we talk about it next time?'),
-        (3, 3, 2,  true,  false, 'Of course. Please let me know a convenient time for a call.'),
-        (3, 4, 1,  false, false, 'Salamat po. I am free in the afternoon.')
-      ) as m(n, slot, days_ago, from_therapist, was_read, content)
-      where m.n = v_patient.n
-    loop
-      v_finish := v_now - make_interval(days => v_item.days_ago);
-      insert into public.messages (id, sender_id, receiver_id, content, read_at, created_at)
-      values (md5('stream-demo-v2:message:' || v_patient.n || ':' || v_item.slot)::uuid,
-              case when v_item.from_therapist then v_therapist_user_id else v_user_id end,
-              case when v_item.from_therapist then v_user_id else v_therapist_user_id end,
-              v_item.content, case when v_item.was_read then v_finish + interval '30 minutes' end, v_finish)
-      on conflict (id) do nothing;
-    end loop;
-
-    for v_item in
-      select * from (values
-        (1, 1, 17, 'plan_updated', 'Exercise plan ready', 'Your upper-limb plan is available.', true),
-        (1, 2, 4,  'achievement', 'Practice milestone', 'You completed ten sessions in this plan.', true),
-        (1, 3, 1,  'therapist_message', 'Message from your therapist', 'Open Messages to read the latest reply.', false),
-        (2, 1, 15, 'plan_updated', 'Exercise plan ready', 'Your left arm plan is available.', true),
-        (2, 2, 6,  'therapist_message', 'Message from your therapist', 'You have a reply in Messages.', false),
-        (3, 1, 14, 'plan_updated', 'Balance plan updated', 'Your latest plan is available on the Exercises tab.', true),
-        (3, 2, 6,  'session_reminder', 'Session reminder', 'Check your plan when you are ready for your next session.', true),
-        (3, 3, 2,  'therapist_message', 'Message from your therapist', 'Your therapist sent a note about a follow-up call.', false)
-      ) as n(patient_no, slot, days_ago, type, title, body, was_read)
-      where n.patient_no = v_patient.n
-    loop
-      insert into public.notifications (id, user_id, type, title, body, read, created_at)
-      values (md5('stream-demo-v2:notification:' || v_patient.n || ':' || v_item.slot)::uuid,
-              v_user_id, v_item.type, v_item.title, v_item.body, v_item.was_read,
-              v_now - make_interval(days => v_item.days_ago))
+      values (md5('stream-demo:note:' || r.n || ':' || x.seq)::uuid, v_pid, v_tp,
+              (select id from public.sessions where id = md5('stream-demo:session:' || r.n || ':' || x.session_idx)::uuid),
+              x.note, now() - make_interval(days => x.days_ago))
       on conflict (id) do nothing;
     end loop;
   end loop;
-end;
+
+  -- ------------------------------------------------------------------ alerts (the database also raises
+  -- low-performance alerts by itself when sessions with low accuracy are inserted above)
+  insert into public.alerts (id, patient_id, type, priority, message, resolved, created_at, resolved_at)
+  select md5('stream-demo:alert:' || a.n || ':' || a.k)::uuid, md5('stream-demo:patient:' || a.n)::uuid,
+         a.type, a.priority, a.message, a.resolved, now() - make_interval(days => a.days_ago),
+         case when a.resolved then now() - make_interval(days => a.days_ago - 1) end
+  from (values
+    (3, 'missed',  'missed_session',  'moderate', 'Patient has not completed a session in 7 days.',            false, 1),
+    (6, 'missed',  'missed_session',  'high',     'Patient has not completed a session in 17 days.',           false, 2),
+    (9, 'missed',  'missed_session',  'low',      'No sessions completed since enrolment.',                    false, 3),
+    (5, 'camera',  'technical_issue', 'low',      'Camera could not detect the full arm in the last session.', true,  6),
+    (2, 'missed',  'missed_session',  'moderate', 'Patient did not complete any sessions yesterday.',          true,  13)
+  ) as a(n, k, type, priority, message, resolved, days_ago)
+  on conflict (id) do nothing;
+
+  -- ------------------------------------------------------------------ messages (patients 1 to 3, with the therapist)
+  for x in
+    select * from (values
+      (1, 1, 8640, true,  'Good morning po, Doc. Nagawa ko na po yung elbow exercises kaninang umaga.', true),
+      (1, 2, 8600, false, 'Magaling po, Ms. Lourdes! Kumusta po ang pakiramdam ng braso ninyo pagkatapos?', true),
+      (1, 3, 8560, true,  'Medyo pagod po pero hindi na masakit. Mas madali na pong iunat.', true),
+      (1, 4, 8500, false, 'Maganda po iyan. Ituloy lang natin ang plan ngayong linggo, tapos i-adjust natin sa Biyernes.', true),
+      (1, 5, 1500, true,  'Doc, nakumpleto ko po ang lahat ng exercises kahapon. Salamat po!', true),
+      (1, 6, 60,   false, 'Congratulations po! Bukas po ay dadagdagan natin nang kaunti ang shoulder flexion. Magpahinga po muna ngayong gabi.', false),
+      (2, 1, 5000, true,  'Hello Doc, my left arm feels stiff in the morning. Is that normal?', true),
+      (2, 2, 4950, false, 'Good morning Mr. Ramon. Some morning stiffness can happen. Please do the warm-up before your session and tell me if it gets worse.', true),
+      (2, 3, 2900, true,  'Thank you. The warm-up helped. I finished all three exercises today.', true),
+      (2, 4, 240,  true,  'Can we move my check-in to Friday afternoon?', false),
+      (3, 1, 11000, true,  'Doc, medyo nahihilo po ako kapag tumatayo. Hindi ko po nagawa ang balance exercise.', true),
+      (3, 2, 10900, false, 'Salamat po sa pagsabi, Ma''am Teresita. Magpahinga po muna at tatawagan ko kayo ngayong araw. Kung lumala po, pumunta agad sa pinakamalapit na klinika.', true),
+      (3, 3, 10000, false, 'Kumusta po kayo ngayon? Handa po ba kayong ituloy ang mga ehersisyo sa Lunes?', false)
+    ) as m(n, seq, mins_ago, from_patient, content, is_read)
+  loop
+    select user_id into v_uid from public.patients where id = md5('stream-demo:patient:' || x.n)::uuid;
+    if v_uid is null then
+      raise exception 'Demo patient % has no app login, cannot add messages', x.n;
+    end if;
+    insert into public.messages (id, sender_id, receiver_id, content, read_at, created_at)
+    values (md5('stream-demo:msg:' || x.n || ':' || x.seq)::uuid,
+            case when x.from_patient then v_uid else v_tu end,
+            case when x.from_patient then v_tu else v_uid end,
+            x.content,
+            case when x.is_read then now() - make_interval(mins => x.mins_ago - 5) end,
+            now() - make_interval(mins => x.mins_ago))
+    on conflict (id) do nothing;
+  end loop;
+
+  -- ------------------------------------------------------------------ notifications
+  for x in
+    select * from (values
+      (1, 1, 'plan_updated',     'New exercise plan assigned', 'Your therapist assigned 3 exercises in "Right Arm Recovery - Phase 2".', 20, true),
+      (1, 2, 'session_reminder', 'Time for today''s exercises', 'You have 3 exercises waiting in your plan.',                           1,  true),
+      (1, 3, 'achievement',      '3-day streak!',               'You exercised 3 days in a row. Keep it up!',                           0,  false),
+      (2, 1, 'plan_updated',     'New exercise plan assigned', 'Your therapist assigned 3 exercises in "Left Arm Strength Plan".',      19, true),
+      (2, 2, 'session_reminder', 'Time for today''s exercises', 'You have 3 exercises waiting in your plan.',                           2,  true),
+      (2, 3, 'therapist_message','New message from your therapist', 'Open Messages to read the reply from your therapist.',             0,  false),
+      (3, 1, 'session_reminder', 'We missed you',               'Your exercises are waiting. Open the app when you are ready.',          3,  false),
+      (3, 2, 'therapist_message','New message from your therapist', 'Open Messages to read the reply from your therapist.',             7,  false)
+    ) as nf(n, seq, type, title, body, days_ago, is_read)
+  loop
+    select user_id into v_uid from public.patients where id = md5('stream-demo:patient:' || x.n)::uuid;
+    insert into public.notifications (id, user_id, title, body, type, read, created_at)
+    values (md5('stream-demo:notif:' || x.n || ':' || x.seq)::uuid, v_uid, x.title, x.body, x.type, x.is_read,
+            now() - make_interval(days => x.days_ago, hours => case when x.days_ago = 0 then 0 else 2 end,
+                                  mins => case when x.days_ago = 0 then 90 else 0 end))
+    on conflict (id) do nothing;
+  end loop;
+
+  -- ------------------------------------------------------------------ progress checkpoints (patients 1 to 3)
+  insert into public.progress_metrics (id, patient_id, date, rom_degrees, strength_score, balance_score, adherence_percent)
+  select md5('stream-demo:pm:' || p.n || ':' || p.days_ago)::uuid, md5('stream-demo:patient:' || p.n)::uuid,
+         current_date - p.days_ago, p.rom, p.strength, p.balance, p.adherence
+  from (values
+    (1, 14, 70, 40, 50, 55), (1, 7, 88, 52, 55, 68), (1, 1, 105, 63, 60, 78),
+    (2, 14, 80, 55, 58, 60), (2, 7, 90, 58, 60, 70), (2, 1,  96, 62, 62, 76),
+    (3, 14, 60, 35, 30, 45), (3, 7, 62, 36, 31, 38), (3, 1,  55, 34, 28, 25)
+  ) as p(n, days_ago, rom, strength, balance, adherence)
+  on conflict (id) do nothing;
+
+  raise notice 'Demo data loaded for therapist % (%).', v_tname, v_therapist_email;
+end
 $seed$;
 
-commit;
-
--- Scope the summary to this fixture. Existing therapist conversations and patients are excluded.
-with targets as (
-  select n, md5('stream-demo-v2:patient:' || n)::uuid as id
-  from generate_series(1, 10) as g(n)
-), demo as (
-  select t.n, p.* from targets t join public.patients p on p.id = t.id
-  where lower(p.email) = 'demo.patient' || lpad(t.n::text, 2, '0') || '@example.com'
-), plans as (
-  select ep.* from public.exercise_plans ep join demo d on d.id = ep.patient_id
-), sessions as (
-  select s.* from public.sessions s join demo d on d.id = s.patient_id
-), counts as (
-  select 'patients assigned to therapist' as item, count(*) as row_count
-  from demo d join public.therapist_profiles tp on tp.id = d.therapist_id
-  join public.users u on u.id = tp.user_id where lower(u.email) = 'demo.therapist@example.com'
-  union all select 'patients linked', count(*) from demo where user_id is not null
-  union all select 'patients unlinked', count(*) from demo where user_id is null
-  union all select 'demo-owned auth users', count(*) from demo d join auth.users a
-    on a.id = md5('stream-demo-v2:auth:' || d.n)::uuid and lower(a.email) = lower(d.email)
-  union all select 'plans ' || status, count(*) from plans group by status
-  union all select 'plan exercises', count(*) from public.plan_exercises pe join plans p on p.id = pe.plan_id
-  union all select 'sessions', count(*) from sessions
-  union all select 'session logs', count(*) from public.session_logs l join sessions s on s.id = l.session_id
-  union all select 'alerts', count(*) from public.alerts a join demo d on d.id = a.patient_id
-  union all select 'clinician notes', count(*) from public.session_notes sn join demo d on d.id = sn.patient_id
-  union all select 'progress metrics', count(*) from public.progress_metrics pm join demo d on d.id = pm.patient_id
-  union all select 'messages', count(*) from demo d cross join generate_series(1, 5) as g(i)
-    join public.messages m on m.id = md5('stream-demo-v2:message:' || d.n || ':' || g.i)::uuid
-  union all select 'notifications', count(*) from demo d cross join generate_series(1, 3) as g(i)
-    join public.notifications n on n.id = md5('stream-demo-v2:notification:' || d.n || ':' || g.i)::uuid
-)
-select item, row_count from counts order by item;
-
-select name, email, total_sessions, avg_accuracy, current_streak, adherence_rate, last_session
-from public.patients
-where id in (select md5('stream-demo-v2:patient:' || n)::uuid from generate_series(1, 3) as g(n))
-order by email;
+-- Quick checks (read-only). Expect on a fresh run: 10 patients, 3 linked, 12 plans (9 active, 2 completed, 1 draft),
+-- 62 completed sessions and 62 logs, 3 progress rows per linked patient, 13 messages, 8 notifications.
+select 'patients'      as what, count(*)::text as n from public.patients       where email ~ '^demo\.patient[0-9]{2}@example\.com$'
+union all select 'linked',       count(*)::text from public.patients where user_id is not null and email ~ '^demo\.patient[0-9]{2}@example\.com$'
+union all select 'plans',        count(*)::text from public.exercise_plans where patient_id in (select id from public.patients where email ~ '^demo\.patient[0-9]{2}@example\.com$')
+union all select 'sessions',     count(*)::text from public.sessions       where patient_id in (select id from public.patients where email ~ '^demo\.patient[0-9]{2}@example\.com$')
+union all select 'session_logs', count(*)::text from public.session_logs  where session_id in (select id from public.sessions where patient_id in (select id from public.patients where email ~ '^demo\.patient[0-9]{2}@example\.com$'))
+union all select 'alerts',       count(*)::text from public.alerts         where patient_id in (select id from public.patients where email ~ '^demo\.patient[0-9]{2}@example\.com$')
+union all select 'session_notes',count(*)::text from public.session_notes where patient_id in (select id from public.patients where email ~ '^demo\.patient[0-9]{2}@example\.com$')
+union all select 'messages',     count(*)::text from public.messages       where sender_id in (select id from public.users where email ~ '^demo\.patient[0-9]{2}@example\.com$') or receiver_id in (select id from public.users where email ~ '^demo\.patient[0-9]{2}@example\.com$')
+union all select 'notifications',count(*)::text from public.notifications  where user_id in (select id from public.users where email ~ '^demo\.patient[0-9]{2}@example\.com$');
