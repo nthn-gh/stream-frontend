@@ -1,0 +1,56 @@
+/*
+ * STREAM logo loader. Production styles only; the dev preview lives in dev/.
+ * The loader is transparent: whoever hosts it provides the background.
+ */
+.startup-loader {
+  position: relative;
+  /* Responsive, aspect-correct: the logo's native 1326 x 1189 box, never stretched. */
+  width: clamp(168px, 62vmin, 540px);
+  aspect-ratio: 1326 / 1189;
+  background: transparent;
+}
+
+.startup-loader__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 49%;
+  will-change: transform;
+}
+
+.startup-loader__halo {
+  position: absolute;
+  inset: -38%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(70, 214, 230, 0.42),
+    rgba(25, 169, 157, 0.16) 48%,
+    rgba(25, 169, 157, 0) 74%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Full-viewport host used at app startup. */
+.startup-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--bg-app, #f0f4f8);
+  transition: opacity 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-loader__svg {
+    will-change: auto;
+  }
+  .startup-loader-overlay {
+    transition-duration: 1ms;
+  }
+}
