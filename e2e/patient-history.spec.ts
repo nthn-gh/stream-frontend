@@ -24,6 +24,8 @@ type Seed = {
   accuracy?: number
   rom?: number | null
   duration?: number
+  validationStatus?: 'supported' | 'limited' | 'unavailable' | null
+  validationReason?: string | null
 }
 
 function setup(seeds: Seed[], opts: { withPlan?: boolean } = {}) {
@@ -58,6 +60,7 @@ function setup(seeds: Seed[], opts: { withPlan?: boolean } = {}) {
         id: `log-${i}`, session_id: seed.id, exercise_id: seed.exercise, reps_completed: seed.reps ?? 10,
         accuracy_score: seed.accuracy ?? 80, range_of_motion: seed.rom === undefined ? 70 : seed.rom,
         notes: 'Move your full arm into frame', created_at: started,
+        validation_status: seed.validationStatus ?? null, validation_reason: seed.validationReason ?? null,
       })
     }
   })
@@ -73,6 +76,14 @@ const rich: Seed[] = [
   { id: 'W1', exercise: WRIST_BEND, daysAgo: 5, reps: 16, accuracy: 100, rom: 55 },
   { id: 'X1', exercise: ELBOW_EXTENSION, plan: GHOST_PLAN, daysAgo: 10, reps: 9, accuracy: 90, rom: 66 },
 ]
+
+function replayRow(sessionId: string, expiresAt = new Date(Date.now() + DAY).toISOString()) {
+  const frame = (ms: number, x: number, visibility = 255) => [ms, ...Array.from({ length: 8 }, () => [x, 400, visibility]).flat()]
+  return {
+    session_id: sessionId, schema_version: 1, consent_version: 'skeleton-replay-v1', expires_at: expiresAt, frame_count: 3, duration_ms: 1000,
+    payload: { frames: [frame(0, 200), frame(500, 500, 20), frame(1000, 800)] },
+  }
+}
 
 async function open(page: Page, patientId: string, tab: 'Sessions' | 'Progress') {
   await page.goto(`/#/patients/${patientId}`)
@@ -95,7 +106,8 @@ test('the history table shows each session with its reps, accuracy, ROM and stat
   const e3 = rows.filter({ hasText: '27 / 30 reps' })
   await expect(e3).toHaveCount(1)
   await expect(e3.getByTestId('cell-reps')).toHaveText('27 / 30 reps (3 × 10)')
-  await expect(e3.getByTestId('cell-accuracy')).toHaveText('99%') // 99.6 is cut to 99, never rounded up to 100
+  await expect(e3.getByTestId('cell-accuracy')).toContainText('99%') // 99.6 is cut to 99, never rounded up to 100
+  await expect(e3.getByTestId('cell-accuracy')).toContainText('Not assessed') // old log, not a supported claim
   await expect(e3.getByTestId('cell-rom')).toHaveText('168.9 deg') // shown as recorded, nothing filtered
   await expect(e3.getByTestId('cell-duration')).toHaveText('1 min 49 sec')
   await expect(e3).toContainText('Completed')
@@ -129,10 +141,234 @@ test('the history table shows each session with its reps, accuracy, ROM and stat
   // accessible table: a caption and column headers
   const table = page.getByRole('table', { name: 'Session history, newest first' })
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Date', 'Exercise', 'Reps done / prescribed', 'Accuracy', 'ROM', 'Duration', 'Status',
+    'Date', 'Exercise', 'Reps done / prescribed', 'Accuracy', 'ROM', 'Duration', 'Status', 'Replay',
   ])
   // Accuracy is its own column; the reps-based "Score" is not shown here
   await expect(table.getByRole('columnheader', { name: 'Score' })).toHaveCount(0)
+})
+
+test('[MOCK] replay opens on demand, plays, pauses, scrubs, and returns keyboard focus on Escape', async ({ browser }) => {
+  const { backend, patient } = setup(rich)
+  backend.sessionReplays.push(replayRow('E3'), replayRow('E4', new Date(Date.now() - DAY).toISOString()))
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  const row = page.getByTestId('history-row').filter({ hasText: '27 / 30 reps' })
+  const opener = row.getByRole('button', { name: 'View replay' })
+  await expect(opener).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View replay' })).toHaveCount(1)
+  expect(backend.calls.filter((call) => call.path.startsWith('/rest/v1/session_replays?'))).toHaveLength(1)
+  expect(backend.calls.find((call) => call.path.startsWith('/rest/v1/session_replays?'))!.path).not.toContain('payload')
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog).toContainText('Sampled movement, not video.')
+  await expect(dialog).toContainText('Visible until')
+  await expect(dialog.getByRole('img')).toHaveAttribute('aria-label', /0.0 sec. 8 of 8 joints/)
+  expect(backend.calls.filter((call) => call.path.startsWith('/rest/v1/session_replays?') && call.path.includes('payload'))).toHaveLength(1)
+  const slider = dialog.getByRole('slider', { name: 'Replay time' })
+  await slider.focus()
+  await page.keyboard.press('End')
+  await expect(slider).toHaveValue('1000')
+  await expect(dialog.getByRole('img')).toHaveAttribute('aria-label', /1.0 sec. 8 of 8 joints/)
+  await dialog.getByRole('button', { name: 'Restart' }).click()
+  await expect(slider).toHaveValue('0')
+  await dialog.getByLabel('Speed').selectOption('2')
+  await dialog.getByRole('button', { name: 'Play' }).click()
+  await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(slider).not.toHaveValue('0')
+  await dialog.getByRole('button', { name: 'Pause' }).click()
+  await dialog.getByRole('button', { name: 'Previous sample' }).click()
+  await expect(slider).toHaveValue('0')
+  await dialog.getByRole('button', { name: 'Next sample' }).click()
+  await expect(slider).toHaveValue('500')
+  await expect(dialog.getByRole('img')).toHaveAttribute('aria-label', /0.5 sec. 0 of 8 joints/)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
+test('[MOCK] no row after the list lookup shows a plain no-replay state', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByRole('button', { name: 'View replay' })).toBeVisible()
+  backend.sessionReplays.length = 0
+  await page.getByRole('button', { name: 'View replay' }).click()
+  await expect(page.getByRole('dialog')).toContainText('No replay was shared for this session.')
+})
+
+test('[MOCK] a session without a replay says none was shared', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByTestId('history-row')).toContainText('No replay was shared for this session.')
+  await expect(page.getByRole('button', { name: 'View replay' })).toHaveCount(0)
+})
+
+test('[MOCK] unreadable replay never draws partial skeleton data', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  const row = replayRow('R1')
+  backend.sessionReplays.push(row)
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  row.payload.frames[1] = [500, 1]
+  await page.getByRole('button', { name: 'View replay' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog).toContainText('This replay could not be read.')
+  await expect(dialog.getByRole('img')).toHaveCount(0)
+})
+
+test('[MOCK] request failure offers Retry without reloading the list', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  backend.state.failNext = { match: '/rest/v1/session_replays', message: 'offline' }
+  await page.getByRole('button', { name: 'View replay' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog).toContainText('Could not load this replay')
+  await dialog.getByRole('button', { name: 'Retry' }).click()
+  await expect(dialog.getByRole('img')).toBeVisible()
+})
+
+test('[MOCK] replay ID lookup failure has its own retry state', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  backend.state.failNext = { match: '/rest/v1/session_replays', message: 'offline' }
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByText('Could not check which replays are available.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View replay' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retry replay list' }).click()
+  await expect(page.getByRole('button', { name: 'View replay' })).toBeVisible()
+})
+
+test('[MOCK] missing replay table is quiet in the list and available-yet in the player', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  backend.state.failNext = { match: '/rest/v1/session_replays', code: 'PGRST205' }
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByRole('button', { name: 'View replay' })).toHaveCount(0)
+  await expect(page.getByText('Could not check which replays are available.')).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  backend.state.failNext = { match: '/rest/v1/session_replays', code: 'PGRST205' }
+  await page.getByRole('button', { name: 'View replay' }).click()
+  await expect(page.getByRole('dialog')).toContainText("Replay isn't available yet.")
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Retry' })).toHaveCount(0)
+})
+
+test('[MOCK] reduced motion waits for Play and phone-width replay adds no horizontal overflow', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  const context = await backend.newContext(browser, IDS.vera)
+  const page = await context.newPage()
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, patient.id, 'Sessions')
+  const pageWidthBeforeReplay = await page.evaluate(() => document.documentElement.scrollWidth)
+  await page.getByRole('button', { name: 'View replay' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  const slider = dialog.getByRole('slider', { name: 'Replay time' })
+  await expect(dialog).toContainText('Press Play to animate')
+  await page.waitForTimeout(250)
+  await expect(slider).toHaveValue('0')
+  await dialog.getByRole('button', { name: 'Next sample' }).click()
+  await expect(slider).toHaveValue('500')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pageWidthBeforeReplay)
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  const bounds = await dialog.boundingBox()
+  expect(bounds!.x).toBeGreaterThanOrEqual(0)
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(360)
+  await dialog.getByRole('button', { name: 'Play' }).click()
+  await expect(slider).toHaveValue('1000')
+})
+
+test('[MOCK] replay modal remains usable at CSS 200% zoom', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionReplays.push(replayRow('R1'))
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await page.setViewportSize({ width: 720, height: 800 })
+  await open(page, patient.id, 'Sessions')
+  await page.evaluate(() => { document.body.style.zoom = '2' })
+  await page.getByRole('button', { name: 'View replay' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog.getByRole('button', { name: 'Play' })).toBeVisible()
+  await expect(dialog.getByRole('slider', { name: 'Replay time' })).toBeVisible()
+  const bounds = await dialog.boundingBox()
+  expect(bounds!.x).toBeGreaterThanOrEqual(0)
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(720)
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+})
+
+test('saved rule-check status gates accuracy but leaves raw ROM and legacy scores visible', async ({ browser }) => {
+  const { backend, patient } = setup([
+    { id: 'legacy', exercise: ELBOW_FLEXION, daysAgo: 20, accuracy: 77, rom: 75 },
+    { id: 'supported', exercise: ELBOW_FLEXION, daysAgo: 19, accuracy: 86, rom: 80, validationStatus: 'supported', validationReason: 'ok' },
+    { id: 'uncalibrated', exercise: ELBOW_FLEXION, daysAgo: 3, accuracy: 90, rom: 82, validationStatus: 'limited', validationReason: 'uncalibrated' },
+    { id: 'failed', exercise: ELBOW_FLEXION, daysAgo: 2, accuracy: 91, rom: 84, validationStatus: 'limited', validationReason: 'form_failed' },
+    { id: 'unobserved', exercise: ELBOW_FLEXION, daysAgo: 1, accuracy: 92, rom: 86, validationStatus: 'limited', validationReason: 'form_not_observed' },
+    { id: 'unavailable', exercise: ELBOW_FLEXION, daysAgo: 0.8, accuracy: 93, rom: 88, validationStatus: 'unavailable', validationReason: 'not_tracked' },
+    { id: 'missing', exercise: ELBOW_FLEXION, daysAgo: 0.5, reps: null },
+  ])
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  const rows = page.getByTestId('history-row')
+  await expect(rows).toHaveCount(7)
+  await expect(rows.filter({ hasText: '77%' }).getByTestId('cell-accuracy')).toContainText('Not assessed')
+  await expect(rows.filter({ hasText: '86%' }).getByTestId('cell-accuracy')).toHaveText('86%')
+  for (const reason of [
+    'Camera not calibrated', 'Form rule not met on counted reps',
+    'Form could not be checked for this exercise', 'Tracking not available',
+  ]) {
+    const cell = rows.getByTestId('cell-accuracy').filter({ hasText: reason })
+    await expect(cell).toHaveCount(1)
+    await expect(cell).toContainText('—')
+    await expect(cell).not.toContainText('%')
+  }
+  await expect(rows.getByTestId('cell-accuracy').filter({ hasText: 'No result saved' })).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Progress', exact: true }).click()
+  await expect(page.getByTestId('accuracy-figure').getByRole('img')).toHaveAttribute('aria-label', /2 sessions/)
+  await expect(page.getByTestId('rom-figure').getByRole('img')).toHaveAttribute('aria-label', /6 sessions/)
+  await page.getByLabel('Period').selectOption('7d')
+  const empty = page.getByTestId('accuracy-empty')
+  await expect(empty).toContainText('Camera not calibrated')
+  await expect(empty).toContainText('Form rule not met on counted reps')
+  await expect(empty).toContainText('Form could not be checked for this exercise')
+  await expect(empty).toContainText('Tracking not available')
+  await expect(empty).toContainText('no result saved')
+  await expect(page.getByTestId('accuracy-figure').locator('canvas')).toHaveCount(0)
+  await expect(page.getByTestId('rom-figure').locator('canvas')).toHaveCount(1)
+})
+
+test('D-012 missing target and zero reps take priority over a saved status', async ({ browser }) => {
+  const { backend, patient } = setup([
+    { id: 'target-conflict', exercise: WRIST_BEND, daysAgo: 2, reps: 8, accuracy: 100, validationStatus: 'supported', validationReason: 'ok' },
+    { id: 'zero-conflict', exercise: ELBOW_FLEXION, daysAgo: 1, reps: 0, accuracy: 0, validationStatus: 'limited', validationReason: 'form_failed' },
+  ])
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  const rows = page.getByTestId('history-row')
+  await expect(rows.filter({ hasText: 'Wrist Bend' }).getByTestId('cell-accuracy')).toContainText('No ROM target set')
+  await expect(rows.filter({ hasText: 'Elbow Flexion' }).getByTestId('cell-accuracy')).toHaveText('No reps counted')
+  await page.getByRole('button', { name: 'Progress', exact: true }).click()
+  await page.getByLabel('Exercise').selectOption(WRIST_BEND)
+  await expect(page.getByTestId('accuracy-empty')).toContainText('no ROM target set')
+})
+
+test('an old schema retries the legacy query and leaves its scores Not assessed', async ({ browser }) => {
+  const { backend, patient } = setup([
+    { id: 'old', exercise: ELBOW_FLEXION, daysAgo: 1, accuracy: 85, validationStatus: 'supported', validationReason: 'ok' },
+  ])
+  backend.state.missingValidationColumns = true
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByTestId('cell-accuracy')).toContainText('85%')
+  await expect(page.getByTestId('cell-accuracy')).toContainText('Not assessed')
+  expect(backend.calls.filter((call) => call.path.startsWith('/rest/v1/sessions?') && call.method === 'GET')).toHaveLength(2)
 })
 
 test('the table is paginated 25 per page, newest first', async ({ browser }) => {

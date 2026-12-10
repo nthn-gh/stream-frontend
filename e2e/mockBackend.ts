@@ -85,8 +85,9 @@ export function createBackend() {
   const planExercises: Array<Record<string, unknown>> = []
   const sessions: Array<Record<string, unknown>> = []
   const sessionLogs: Array<Record<string, unknown>> = []
+  const sessionReplays: Array<Record<string, unknown>> = []
   let seq = 1000
-  const state = { failNext: null as null | { match: string; code?: string; message?: string }, failDemoImages: false }
+  const state = { failNext: null as null | { match: string; code?: string; message?: string }, failDemoImages: false, missingValidationColumns: false }
 
   const userById = (uid: string | undefined) => users.find((u) => u.id === uid)
   const byProfile = (pid: string) => users.find((u) => u.therapist_profile_id === pid)
@@ -236,6 +237,18 @@ export function createBackend() {
       return json(route, null, 201)
     }
 
+    if (path === '/rest/v1/session_replays' && method === 'GET') {
+      const requested = (url.searchParams.get('session_id') ?? '').replace(/^(in\.|eq\.)/, '').replace(/[()]/g, '').split(',')
+      const available = sessionReplays.filter((replay) => {
+        const sessionRow = sessions.find((row) => row.id === replay.session_id)
+        const patient = patients.find((row) => row.id === sessionRow?.patient_id)
+        return eligible(caller) && patient?.therapist_id === caller?.therapist_profile_id
+          && requested.includes(String(replay.session_id)) && Date.parse(String(replay.expires_at)) > Date.now()
+      })
+      const select = (url.searchParams.get('select') ?? '').split(',')
+      return one(available.map((replay) => Object.fromEntries(select.map((key) => [key, replay[key]]))))
+    }
+
     if (path === '/rest/v1/sessions' && method === 'POST') {
       return pgError(route, 'PGRST204', 'Column date was not found on sessions')
     }
@@ -243,6 +256,9 @@ export function createBackend() {
     // A patient's sessions with the exercise and logs joined on, as the portal selects them. Like the real
     // policy, only a verified, active therapist gets rows, and only for their own patients.
     if (path === '/rest/v1/sessions' && method === 'GET') {
+      if (state.missingValidationColumns && /validation_(status|reason)/.test(url.searchParams.get('select') ?? '')) {
+        return pgError(route, '42703', 'column session_logs.validation_status does not exist')
+      }
       const patientId = url.searchParams.get('patient_id')?.replace('eq.', '')
       const patient = patients.find((p) => p.id === patientId)
       if (!patient || !eligible(caller) || patient.therapist_id !== caller?.therapist_profile_id) return json(route, [])
@@ -254,7 +270,13 @@ export function createBackend() {
           return {
             ...row,
             exercise: exercise ? { name: exercise.name, category: exercise.category } : null,
-            session_logs: sessionLogs.filter((log) => log.session_id === row.id),
+            session_logs: sessionLogs.filter((log) => log.session_id === row.id).map((log) => {
+              if (!state.missingValidationColumns) return log
+              const legacy = { ...log }
+              delete legacy.validation_status
+              delete legacy.validation_reason
+              return legacy
+            }),
           }
         }))
     }
@@ -394,7 +416,7 @@ export function createBackend() {
     return context
   }
 
-  return { users, patients, exercises, plans, planExercises, sessions, sessionLogs, audit, calls, state, userById, byProfile, patientUserId, newContext }
+  return { users, patients, exercises, plans, planExercises, sessions, sessionLogs, sessionReplays, audit, calls, state, userById, byProfile, patientUserId, newContext }
 }
 
 export type Backend = ReturnType<typeof createBackend>

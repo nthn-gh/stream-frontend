@@ -489,6 +489,8 @@ export type Database = {
           range_of_motion: number | null
           reps_completed: number | null
           session_id: string
+          validation_reason: string | null
+          validation_status: string | null
         }
         Insert: {
           accuracy_score?: number | null
@@ -499,6 +501,8 @@ export type Database = {
           range_of_motion?: number | null
           reps_completed?: number | null
           session_id: string
+          validation_reason?: string | null
+          validation_status?: string | null
         }
         Update: {
           accuracy_score?: number | null
@@ -509,6 +513,8 @@ export type Database = {
           range_of_motion?: number | null
           reps_completed?: number | null
           session_id?: string
+          validation_reason?: string | null
+          validation_status?: string | null
         }
         Relationships: [
           {
@@ -575,6 +581,52 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      // Hand-written until types are regenerated from the live schema.
+      session_replays: {
+        Row: {
+          session_id: string
+          schema_version: number
+          consent_version: string
+          consented_at: string
+          model_name: string
+          frame_count: number
+          duration_ms: number
+          payload: Json
+          created_at: string
+          expires_at: string
+        }
+        Insert: {
+          session_id: string
+          schema_version?: number
+          consent_version: string
+          consented_at: string
+          model_name: string
+          frame_count: number
+          duration_ms: number
+          payload: Json
+          created_at?: string
+          expires_at?: string
+        }
+        Update: {
+          session_id?: string
+          schema_version?: number
+          consent_version?: string
+          consented_at?: string
+          model_name?: string
+          frame_count?: number
+          duration_ms?: number
+          payload?: Json
+          created_at?: string
+          expires_at?: string
+        }
+        Relationships: [{
+          foreignKeyName: "session_replays_session_id_fkey"
+          columns: ["session_id"]
+          isOneToOne: true
+          referencedRelation: "sessions"
+          referencedColumns: ["id"]
+        }]
       }
       sessions: {
         Row: {

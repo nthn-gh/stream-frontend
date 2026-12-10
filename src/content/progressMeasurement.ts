@@ -1,7 +1,7 @@
 /**
  * The "How progress is measured" wording shown on the patient profile (Sessions and Progress tabs).
  * It lives in this one file so the thesis (Chapter 3) can quote it exactly. It describes only what the
- * patient app saves today (STREAM: AccuracyScorer.kt, ExerciseSessionViewModel.completeSession); if the
+ * patient app saves (STREAM: AccuracyScorer.kt, ExerciseSessionViewModel.completeSession); if the
  * app's scoring changes, change this text in the same task.
  */
 export interface MeasurementItem {
@@ -22,7 +22,12 @@ export const PROGRESS_MEASUREMENT = {
     {
       term: 'Accuracy',
       text:
-        'A 0 to 100 score. The phone scores each repetition it counts by comparing how far the arm moved with the range of motion the therapist set for the exercise, then saves the average for the session. It looks at the size of the movement only. It is shown only when the plan has a range-of-motion target: with no target the phone has nothing to compare against and gives the full score, so the portal shows "No ROM target set" instead. It is also not shown when no reps were counted. Whether a target was set is checked against the plan as it is now.',
+        'A 0 to 100 score for movement size against the plan’s range-of-motion target, averaged over counted reps. It is not a clinical measure of form accuracy. It is shown only when the plan has a range-of-motion target: with no target the phone has nothing to compare against and gives the full score, so the portal shows "No ROM target set" instead. It is also not shown when no reps were counted. Whether a target was set is checked against the plan as it is now.',
+    },
+    {
+      term: 'Rule-check status',
+      text:
+        'For newer sessions, the phone also saves whether its calibration and movement rules support reading that score. A limited or unavailable result is left out of the accuracy chart and the table explains why. Older sessions say "Not assessed" because they have no saved rule-check status; their scores keep the earlier display rules. These app checks are not independent clinical validation.',
     },
     {
       term: 'Range of motion (ROM)',

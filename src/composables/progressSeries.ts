@@ -4,7 +4,7 @@
  * never drawn on the same line). Only rows with a real accuracy value are in the accuracy chart; only rows
  * with a recorded range of motion (and at least one counted rep) are in the ROM chart; nothing is smoothed, filtered or filled in.
  */
-import type { HistoryRow } from '@/composables/sessionHistory'
+import { validationReasonText, type HistoryRow } from '@/composables/sessionHistory'
 
 export type RangeKey = '7d' | '30d' | '90d' | 'all'
 
@@ -81,12 +81,16 @@ export function romPoints(rows: HistoryRow[]): SeriesPoint[] {
 
 /** Why finished sessions have no accuracy point: counts per reason, for the empty-chart message. */
 export function accuracyExclusions(rows: HistoryRow[]) {
-  const counts = { noRomTarget: 0, noReps: 0, targetUnknown: 0, noResult: 0 }
+  const counts = { noRomTarget: 0, noReps: 0, targetUnknown: 0, noResult: 0, ruleChecks: {} as Record<string, number> }
   for (const row of rows) {
     if (row.accuracy.kind === 'no_rom_target') counts.noRomTarget += 1
     else if (row.accuracy.kind === 'no_reps') counts.noReps += 1
     else if (row.accuracy.kind === 'target_unknown') counts.targetUnknown += 1
     else if (row.accuracy.kind === 'no_log') counts.noResult += 1
+    else if (row.accuracy.kind === 'validation') {
+      const reason = validationReasonText(row.accuracy.reason)
+      counts.ruleChecks[reason] = (counts.ruleChecks[reason] ?? 0) + 1
+    }
   }
   return counts
 }
@@ -98,5 +102,8 @@ export function exclusionText(counts: ReturnType<typeof accuracyExclusions>): st
   if (counts.noReps) parts.push(`${plural(counts.noReps)} had no reps counted`)
   if (counts.targetUnknown) parts.push(`${plural(counts.targetUnknown)} had no plan target found`)
   if (counts.noResult) parts.push(`${plural(counts.noResult)} had no result saved`)
+  for (const [reason, count] of Object.entries(counts.ruleChecks)) {
+    parts.push(`${plural(count)}: ${reason}`)
+  }
   return parts.join('; ')
 }

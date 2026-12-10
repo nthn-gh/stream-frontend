@@ -62,7 +62,8 @@ export function hasRomTarget(target: PlanTarget): boolean {
 }
 
 export type AccuracyCell =
-  | { kind: 'value'; percent: number }
+  | { kind: 'value'; percent: number; validation: 'supported' | 'legacy' }
+  | { kind: 'validation'; reason: string | null }
   | { kind: 'not_finished' }
   | { kind: 'no_log' }
   | { kind: 'no_reps' }
@@ -109,8 +110,17 @@ function accuracyFor(
   if (!target) return { kind: 'target_unknown' }
   if (!hasRomTarget(target)) return { kind: 'no_rom_target' }
   if (log.accuracy_score === null || log.accuracy_score === undefined) return { kind: 'no_log' }
+  const status = log.validation_status ?? null
+  const reason = log.validation_reason ?? null
+  if (status !== null || reason !== null) {
+    if (status !== 'supported' || reason !== 'ok') return { kind: 'validation', reason }
+  }
   // whole percent, truncated like the patient app, kept inside 0..100
-  return { kind: 'value', percent: Math.trunc(Math.min(100, Math.max(0, log.accuracy_score))) }
+  return {
+    kind: 'value',
+    percent: Math.trunc(Math.min(100, Math.max(0, log.accuracy_score))),
+    validation: status === null ? 'legacy' : 'supported',
+  }
 }
 
 export function buildHistoryRows(sessions: HistorySession[], targetFor: PlanTargetLookup): HistoryRow[] {
@@ -145,6 +155,20 @@ function time(value: string | null): number {
 
 export const DASH = '—'
 
+const VALIDATION_REASON_LABELS: Record<string, string> = {
+  ok: 'Rule checks passed',
+  no_reps: 'No reps counted',
+  no_rom_target: 'No ROM target set',
+  not_tracked: 'Tracking not available',
+  uncalibrated: 'Camera not calibrated',
+  form_failed: 'Form rule not met on counted reps',
+  form_not_observed: 'Form could not be checked for this exercise',
+}
+
+export function validationReasonText(reason: string | null): string {
+  return (reason && VALIDATION_REASON_LABELS[reason]) || 'Rule check unavailable'
+}
+
 export function accuracyText(cell: AccuracyCell): string {
   switch (cell.kind) {
     case 'value':
@@ -159,6 +183,10 @@ export function accuracyText(cell: AccuracyCell): string {
 /** The small explanation under a dash, or null when the cell needs none. */
 export function accuracyNote(cell: AccuracyCell): string | null {
   switch (cell.kind) {
+    case 'value':
+      return cell.validation === 'legacy' ? 'Not assessed' : null
+    case 'validation':
+      return validationReasonText(cell.reason)
     case 'no_rom_target':
       return 'No ROM target set'
     case 'target_unknown':

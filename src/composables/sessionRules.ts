@@ -21,6 +21,8 @@ export interface RuleLog {
   range_of_motion: number | null
   created_at?: string | null
   notes?: string | null
+  validation_status?: string | null
+  validation_reason?: string | null
 }
 
 export interface RuleSession {

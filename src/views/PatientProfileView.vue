@@ -147,7 +147,10 @@
       </div>
 
       <AppCard v-if="activeTab === 'sessions'" class="dash-card">
-        <SessionHistoryTable :rows="historyRows" />
+        <p v-if="replayListError" class="status-message status-message--error" role="alert">
+          {{ replayListError }} <AppButton variant="secondary" @click="loadReplayIds">{{ REPLAY_CONTENT.retryList }}</AppButton>
+        </p>
+        <SessionHistoryTable :rows="historyRows" :replay-ids="replayIds" @open-replay="openReplay" />
         <ProgressMeasureNote />
       </AppCard>
 
@@ -290,6 +293,9 @@
         </AppButton>
       </template>
     </AppModal>
+    <AppModal v-model="isReplayOpen" :title="REPLAY_CONTENT.title" class="dash-modal">
+      <SessionReplayPlayer v-if="isReplayOpen && replaySessionId" :key="replaySessionId" :session-id="replaySessionId" />
+    </AppModal>
   </div>
 </template>
 
@@ -325,6 +331,7 @@ import AppButton from '@/components/shared/AppButton.vue'
 import PatientProgressCharts from '@/components/history/PatientProgressCharts.vue'
 import ProgressMeasureNote from '@/components/history/ProgressMeasureNote.vue'
 import SessionHistoryTable from '@/components/history/SessionHistoryTable.vue'
+import SessionReplayPlayer from '@/components/history/SessionReplayPlayer.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import StrokeTypeFields, {
@@ -337,6 +344,8 @@ import { useExerciseStore } from '@/stores/exerciseStore'
 import { usePatientStore } from '@/stores/patientStore'
 import { useAuthStore } from '@/stores/authStore'
 import { resolveToken } from '@/services/designTokens'
+import { fetchReplayIds } from '@/services/sessionReplay'
+import { REPLAY_CONTENT } from '@/content/sessionReplay'
 import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Legend, Tooltip, Filler)
@@ -352,6 +361,10 @@ const activeTab = ref<'overview' | 'sessions' | 'progress' | 'notes' | 'plans'>(
 const isLoading = ref(true)
 const loadError = ref('')
 const isNoteModalOpen = ref(false)
+const isReplayOpen = ref(false)
+const replaySessionId = ref<string | null>(null)
+const replayIds = ref(new Set<string>())
+const replayListError = ref('')
 const isSavingNote = ref(false)
 const noteError = ref('')
 const isAssignmentOpen = ref(false)
@@ -430,6 +443,22 @@ const historyRows = computed(() => {
   )
   return buildHistoryRows(patientSessions.value, planTargetFor)
 })
+
+async function loadReplayIds() {
+  replayIds.value = new Set()
+  replayListError.value = ''
+  try {
+    replayIds.value = await fetchReplayIds(patientSessions.value.filter(isCountedSession).map((session) => session.id))
+  } catch {
+    replayListError.value = REPLAY_CONTENT.listFailed
+  }
+}
+
+function openReplay(sessionId: string) {
+  if (!replayIds.value.has(sessionId)) return
+  replaySessionId.value = sessionId
+  isReplayOpen.value = true
+}
 
 const activePlanExercises = computed(() => {
   return exercisePlans.value
@@ -666,6 +695,7 @@ async function saveStrokeType() {
 watch(() => route.params.id, () => {
   isAssignmentOpen.value = false
   isStrokeTypeModalOpen.value = false
+  isReplayOpen.value = false
 })
 
 function openNoteModal() {
@@ -730,6 +760,7 @@ async function loadPatientDetail() {
     if (patientStore.error || exerciseStore.error) {
       throw new Error(patientStore.error || exerciseStore.error || 'Unable to load patient details.')
     }
+    await loadReplayIds()
   } catch (error: any) {
     loadError.value = error.message || 'Unable to load patient details.'
   } finally {

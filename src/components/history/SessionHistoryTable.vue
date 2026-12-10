@@ -26,6 +26,10 @@
               {{ row.finished ? 'Completed' : 'Not finished' }}
             </AppBadge>
           </td>
+          <td>
+            <AppButton v-if="row.finished && replayIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.action }}</AppButton>
+            <span v-else class="cell-note">{{ REPLAY_CONTENT.missing }}</span>
+          </td>
         </tr>
       </AppTable>
 
@@ -49,6 +53,7 @@ import { computed, ref } from 'vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppTable from '@/components/shared/AppTable.vue'
+import { REPLAY_CONTENT } from '@/content/sessionReplay'
 import {
   accuracyNote,
   accuracyText,
@@ -63,7 +68,9 @@ import {
 const props = defineProps<{
   /** Newest first (buildHistoryRows sorts them). */
   rows: HistoryRow[]
+  replayIds: Set<string>
 }>()
+defineEmits<{ openReplay: [sessionId: string] }>()
 
 const columns = [
   { key: 'date', label: 'Date' },
@@ -73,6 +80,7 @@ const columns = [
   { key: 'rom', label: 'ROM' },
   { key: 'duration', label: 'Duration' },
   { key: 'status', label: 'Status' },
+  { key: 'replay', label: REPLAY_CONTENT.column },
 ]
 
 const page = ref(1)

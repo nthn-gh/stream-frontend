@@ -12,6 +12,22 @@ import type {
   SessionWithExercise,
 } from '@/types'
 
+const sessionSelect = `
+  *,
+  exercise:exercises(name, category),
+  session_logs(id, reps_completed, accuracy_score, range_of_motion, notes, created_at, validation_status, validation_reason)
+`
+const legacySessionSelect = `
+  *,
+  exercise:exercises(name, category),
+  session_logs(id, reps_completed, accuracy_score, range_of_motion, notes, created_at)
+`
+
+function missingValidationColumns(error: { code: string; message: string }) {
+  return (error.code === '42703' || error.code === 'PGRST204') &&
+    /validation_(status|reason)/i.test(error.message)
+}
+
 export const usePatientStore = defineStore('patient', () => {
   // State
   const patients = ref<Patient[]>([])
@@ -113,17 +129,18 @@ export const usePatientStore = defineStore('patient', () => {
     isLoading.value = true
 
     try {
-      const { data, error: fetchError } = await supabase
+      const query = (columns: string) => supabase
         .from('sessions')
-        .select(
-          `
-          *,
-          exercise:exercises(name, category),
-          session_logs(id, reps_completed, accuracy_score, range_of_motion, notes, created_at)
-        `,
-        )
+        .select(columns)
         .eq('patient_id', patientId)
         .order('started_at', { ascending: false })
+      let { data, error: fetchError } = await query(sessionSelect)
+      if (fetchError && missingValidationColumns(fetchError)) {
+        // During the additive migration rollout, old rows still use D-012's eligibility rules.
+        const legacy = await query(legacySessionSelect)
+        data = legacy.data
+        fetchError = legacy.error
+      }
 
       if (fetchError) throw fetchError
 
