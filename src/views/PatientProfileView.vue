@@ -148,9 +148,9 @@
 
       <AppCard v-if="activeTab === 'sessions'" class="dash-card">
         <p v-if="replayListError" class="status-message status-message--error" role="alert">
-          {{ replayListError }} <AppButton variant="secondary" @click="loadReplayIds">{{ REPLAY_CONTENT.retryList }}</AppButton>
+          {{ replayListError }} <AppButton variant="secondary" @click="loadReplayIds">{{ replayListError === REPLAY_CONTENT.videoListFailed ? REPLAY_CONTENT.retryVideoList : REPLAY_CONTENT.retryList }}</AppButton>
         </p>
-        <SessionHistoryTable :rows="historyRows" :replay-ids="replayIds" @open-replay="openReplay" />
+        <SessionHistoryTable :rows="historyRows" :replay-ids="replayIds" :video-ids="videoIds" @open-replay="openReplay" />
         <ProgressMeasureNote />
       </AppCard>
 
@@ -294,7 +294,15 @@
       </template>
     </AppModal>
     <AppModal v-model="isReplayOpen" :title="REPLAY_CONTENT.title" class="dash-modal">
-      <SessionReplayPlayer v-if="isReplayOpen && replaySessionId" :key="replaySessionId" :session-id="replaySessionId" />
+      <AppTabs v-model="replayTab" :tabs="replayTabs" label="Session media">
+        <template #skeleton>
+          <SessionReplayPlayer v-if="isReplayOpen && replaySessionId && replayTab === 'skeleton' && replayIds.has(replaySessionId)" :key="replaySessionId" :session-id="replaySessionId" />
+          <p v-else>{{ REPLAY_CONTENT.missing }}</p>
+        </template>
+        <template #video>
+          <SessionVideoPlayer v-if="isReplayOpen && replaySessionId && replayTab === 'video'" :key="replaySessionId" :session-id="replaySessionId" :was-listed="videoIds.has(replaySessionId)" />
+        </template>
+      </AppTabs>
     </AppModal>
   </div>
 </template>
@@ -332,6 +340,8 @@ import PatientProgressCharts from '@/components/history/PatientProgressCharts.vu
 import ProgressMeasureNote from '@/components/history/ProgressMeasureNote.vue'
 import SessionHistoryTable from '@/components/history/SessionHistoryTable.vue'
 import SessionReplayPlayer from '@/components/history/SessionReplayPlayer.vue'
+import SessionVideoPlayer from '@/components/history/SessionVideoPlayer.vue'
+import AppTabs from '@/components/shared/AppTabs.vue'
 import AppModal from '@/components/shared/AppModal.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import StrokeTypeFields, {
@@ -345,6 +355,7 @@ import { usePatientStore } from '@/stores/patientStore'
 import { useAuthStore } from '@/stores/authStore'
 import { resolveToken } from '@/services/designTokens'
 import { fetchReplayIds } from '@/services/sessionReplay'
+import { fetchVideoIds } from '@/services/sessionVideo'
 import { REPLAY_CONTENT } from '@/content/sessionReplay'
 import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
 
@@ -364,6 +375,12 @@ const isNoteModalOpen = ref(false)
 const isReplayOpen = ref(false)
 const replaySessionId = ref<string | null>(null)
 const replayIds = ref(new Set<string>())
+const videoIds = ref(new Set<string>())
+const replayTab = ref('skeleton')
+const replayTabs = [
+  { value: 'skeleton', label: REPLAY_CONTENT.skeletonTab },
+  { value: 'video', label: REPLAY_CONTENT.videoTab },
+]
 const replayListError = ref('')
 const isSavingNote = ref(false)
 const noteError = ref('')
@@ -446,17 +463,21 @@ const historyRows = computed(() => {
 
 async function loadReplayIds() {
   replayIds.value = new Set()
+  videoIds.value = new Set()
   replayListError.value = ''
-  try {
-    replayIds.value = await fetchReplayIds(patientSessions.value.filter(isCountedSession).map((session) => session.id))
-  } catch {
-    replayListError.value = REPLAY_CONTENT.listFailed
-  }
+  const ids = patientSessions.value.filter(isCountedSession).map((session) => session.id)
+  const [replays, videos] = await Promise.allSettled([fetchReplayIds(ids), fetchVideoIds(ids)])
+  if (replays.status === 'fulfilled') replayIds.value = replays.value
+  if (videos.status === 'fulfilled') videoIds.value = videos.value
+  if (replays.status === 'rejected') replayListError.value = REPLAY_CONTENT.listFailed
+  if (videos.status === 'rejected') replayListError.value +=
+    (replayListError.value ? ' ' : '') + REPLAY_CONTENT.videoListFailed
 }
 
 function openReplay(sessionId: string) {
-  if (!replayIds.value.has(sessionId)) return
+  if (!replayIds.value.has(sessionId) && !videoIds.value.has(sessionId)) return
   replaySessionId.value = sessionId
+  replayTab.value = 'skeleton'
   isReplayOpen.value = true
 }
 
@@ -843,7 +864,7 @@ onMounted(async () => {
   width: 88px;
   height: 88px;
   border-radius: 24px;
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white;
   display: flex;
   align-items: center;
@@ -898,7 +919,7 @@ onMounted(async () => {
 }
 
 .tab-button {
-  height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -913,7 +934,7 @@ onMounted(async () => {
 .tab-button--active {
   border-color: var(--primary);
   background: var(--primary-light);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .overview-grid {
@@ -1135,5 +1156,12 @@ onMounted(async () => {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+@media (max-width: 767px) {
+  .profile-copy,.profile-meta,.overview-grid,.detail-grid { min-width: 0; }
+  .profile-meta,.detail-value { overflow-wrap: anywhere; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tab-button { flex: none; }
+  .session-header,.plan-row { flex-wrap: wrap; }
 }
 </style>

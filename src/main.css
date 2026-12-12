@@ -16,6 +16,7 @@
 
   /* BRAND */
   --primary: #0EA5E9;
+  --primary-text: #096F9F;
   --primary-dark: #0884BC;
   --primary-light: #E0F5FE;
   --primary-muted: #BAE8FD;
@@ -49,7 +50,7 @@
   --text-secondary: #374151;
   --text-muted: #646A77;
   --text-on-primary: #FFFFFF;
-  --text-link: #1A8FD1;
+  --text-link: var(--primary-text);
 
   /* BORDERS */
   --border: #E2E8F0;
@@ -129,6 +130,7 @@
 
   /* BRAND (slightly adjusted for dark mode) */
   --primary: #38BDF8;
+  --primary-text: #38BDF8;
   --primary-dark: #0EA5E9;
   --primary-light: #1E3A5F;
   --primary-muted: #0C4A6E;
@@ -301,4 +303,7 @@ body {
 
 .elevated-shadow {
   box-shadow: var(--shadow-elevated);
+}
+@media (max-width: 1180px) {
+  .app-button { min-width: 44px; min-height: 44px; }
 }

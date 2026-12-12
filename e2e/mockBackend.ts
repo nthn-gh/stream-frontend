@@ -86,6 +86,7 @@ export function createBackend() {
   const sessions: Array<Record<string, unknown>> = []
   const sessionLogs: Array<Record<string, unknown>> = []
   const sessionReplays: Array<Record<string, unknown>> = []
+  const sessionVideos: Array<Record<string, unknown>> = []
   let seq = 1000
   const state = { failNext: null as null | { match: string; code?: string; message?: string }, failDemoImages: false, missingValidationColumns: false }
 
@@ -247,6 +248,22 @@ export function createBackend() {
       })
       const select = (url.searchParams.get('select') ?? '').split(',')
       return one(available.map((replay) => Object.fromEntries(select.map((key) => [key, replay[key]]))))
+    }
+
+    if (path === '/rest/v1/session_videos' && method === 'GET') {
+      const requested = (url.searchParams.get('session_id') ?? '').replace(/^(in\.|eq\.)/, '').replace(/[()]/g, '').split(',')
+      const available = sessionVideos.filter((video) => {
+        const sessionRow = sessions.find((row) => row.id === video.session_id)
+        const patient = patients.find((row) => row.id === sessionRow?.patient_id)
+        return eligible(caller) && patient?.therapist_id === caller?.therapist_profile_id
+          && requested.includes(String(video.session_id)) && Date.parse(String(video.expires_at)) > Date.now()
+      })
+      const select = (url.searchParams.get('select') ?? '').split(',')
+      return one(available.map((video) => Object.fromEntries(select.map((key) => [key, video[key]]))))
+    }
+
+    if (path.startsWith('/storage/v1/object/sign/session-videos/') && method === 'POST') {
+      return json(route, { signedURL: `${url.origin}${path}?token=test-video` })
     }
 
     if (path === '/rest/v1/sessions' && method === 'POST') {
@@ -416,7 +433,7 @@ export function createBackend() {
     return context
   }
 
-  return { users, patients, exercises, plans, planExercises, sessions, sessionLogs, sessionReplays, audit, calls, state, userById, byProfile, patientUserId, newContext }
+  return { users, patients, exercises, plans, planExercises, sessions, sessionLogs, sessionReplays, sessionVideos, audit, calls, state, userById, byProfile, patientUserId, newContext }
 }
 
 export type Backend = ReturnType<typeof createBackend>

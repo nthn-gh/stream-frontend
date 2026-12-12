@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterView, useRoute } from 'vue-router'
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import AppHeader from './components/layout/AppHeader.vue'
 import AppToast from './components/shared/AppToast.vue'
@@ -8,6 +8,29 @@ import { useTheme } from './composables/useTheme'
 
 const route = useRoute()
 const { initTheme } = useTheme()
+const drawerOpen = ref(false)
+const header = ref<InstanceType<typeof AppHeader> | null>(null)
+const sidebar = ref<InstanceType<typeof AppSidebar> | null>(null)
+const mobileLayout = ref(false)
+let layoutQuery: MediaQueryList | null = null
+
+function syncLayout() {
+  mobileLayout.value = layoutQuery?.matches ?? false
+  if (!mobileLayout.value) drawerOpen.value = false
+}
+
+watch(() => route.fullPath, () => { drawerOpen.value = false })
+watch(drawerOpen, async (open, wasOpen) => {
+  document.body.style.overflow = open && mobileLayout.value ? 'hidden' : ''
+  if (open) {
+    await nextTick()
+    sidebar.value?.focusFirst()
+  }
+  if (!open && wasOpen && mobileLayout.value) {
+    await nextTick()
+    header.value?.focusMenu()
+  }
+})
 
 const showLayout = computed(() => {
   return (
@@ -21,14 +44,22 @@ const showLayout = computed(() => {
 // Initialize theme on app mount
 onMounted(() => {
   initTheme()
+  layoutQuery = window.matchMedia('(max-width: 1180px)')
+  syncLayout()
+  layoutQuery.addEventListener('change', syncLayout)
+})
+onBeforeUnmount(() => {
+  layoutQuery?.removeEventListener('change', syncLayout)
+  document.body.style.overflow = ''
 })
 </script>
 
 <template>
   <div v-if="showLayout" class="app-shell">
-    <AppSidebar />
-    <div class="app-main">
-      <AppHeader />
+    <div v-if="drawerOpen && mobileLayout" class="drawer-scrim" aria-hidden="true" @click="drawerOpen = false" />
+    <AppSidebar ref="sidebar" :drawer-open="drawerOpen" @close="drawerOpen = false" />
+    <div class="app-main" :inert="drawerOpen && mobileLayout">
+      <AppHeader ref="header" :drawer-open="drawerOpen" @toggle-drawer="drawerOpen = !drawerOpen" />
       <main class="app-content">
         <RouterView />
       </main>
@@ -62,5 +93,18 @@ onMounted(() => {
   padding: var(--padding-page);
   margin: var(--header-height) auto 0;
   min-height: calc(100vh - var(--header-height));
+}
+@media (max-width: 1180px) {
+  .app-main { margin-left: 0; }
+  .app-content { min-width: 0; }
+  .drawer-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    background: rgba(15, 23, 42, 0.5);
+  }
+}
+@media (max-width: 767px) {
+  .app-content { padding: var(--spacing-4); }
 }
 </style>

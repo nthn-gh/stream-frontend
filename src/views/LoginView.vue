@@ -164,7 +164,7 @@ const handleLogin = async () => {
 
 .brand-panel {
   display: none;
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   width: 50%;
   align-items: center;
   justify-content: center;
@@ -202,7 +202,7 @@ const handleLogin = async () => {
 
 .brand-subtitle {
   font-size: var(--font-size-2xl);
-  color: rgba(255, 255, 255, 0.9);
+  color: white;
 }
 
 .form-panel {
@@ -318,5 +318,11 @@ const handleLogin = async () => {
 
 .password-toggle:hover {
   color: var(--text-primary);
+}
+@media (max-width: 1180px) {
+  .form-options { gap: var(--spacing-2); flex-wrap: wrap; }
+  .remember-me,.forgot-link { min-height: 44px; }
+  .forgot-link { display: inline-flex; align-items: center; }
+  .password-toggle { min-width: 44px; min-height: 44px; }
 }
 </style>

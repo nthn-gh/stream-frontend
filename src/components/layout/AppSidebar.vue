@@ -1,5 +1,7 @@
 <template>
-  <aside class="sidebar">
+  <aside id="app-sidebar" ref="sidebar" class="sidebar" :class="{ 'sidebar--open': drawerOpen }"
+    :role="drawerOpen ? 'dialog' : undefined" :aria-modal="drawerOpen ? true : undefined"
+    :aria-label="drawerOpen ? 'Navigation menu' : undefined" tabindex="-1" @keydown="handleDrawerKeydown">
     <!-- Logo -->
     <div class="sidebar-logo">
       <img :src="logoMark" alt="" aria-hidden="true" class="logo-mark" />
@@ -7,7 +9,7 @@
     </div>
 
     <!-- Nav -->
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" @click="handleNavClick">
       <!-- Therapist pages: hidden from admins (no therapist profile, so they would be empty) and from
            therapists who are not verified and active (the router sends those to Account status). -->
       <template v-if="showTherapistNav">
@@ -80,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useAlertStore } from '@/stores/alertStore'
@@ -92,6 +94,34 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 import { Bell, ClipboardCheck, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldCheck, Users } from 'lucide-vue-next'
 
 const router = useRouter()
+const props = defineProps<{ drawerOpen: boolean }>()
+const emit = defineEmits<{ close: [] }>()
+const sidebar = ref<HTMLElement | null>(null)
+const focusable = 'a[href], button:not([disabled]), input:not([disabled])'
+defineExpose({ focusFirst: () => sidebar.value?.querySelector<HTMLElement>(focusable)?.focus() })
+
+function handleNavClick(event: MouseEvent) {
+  if (props.drawerOpen && (event.target as Element).closest('a[href]')) emit('close')
+}
+
+function handleDrawerKeydown(event: KeyboardEvent) {
+  if (!props.drawerOpen) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    emit('close')
+  }
+  if (event.key !== 'Tab' || !sidebar.value) return
+  const items = Array.from(sidebar.value.querySelectorAll<HTMLElement>(focusable))
+    .filter((item) => item.getClientRects().length > 0)
+  if (!items.length) { event.preventDefault(); sidebar.value.focus(); return }
+  if (event.shiftKey && document.activeElement === items[0]) {
+    event.preventDefault()
+    items[items.length - 1]?.focus()
+  } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+    event.preventDefault()
+    items[0]?.focus()
+  }
+}
 const authStore = useAuthStore()
 const alertStore = useAlertStore()
 const messageStore = useMessageStore()
@@ -195,10 +225,10 @@ const handleLogout = async () => {
 }
 .nav-item:hover {
   background: var(--bg-hover);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .nav-item--active {
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white !important;
 }
 .nav-badge {
@@ -227,7 +257,7 @@ const handleLogout = async () => {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-full);
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white;
   font-size: 12px;
   font-weight: 700;
@@ -266,5 +296,17 @@ const handleLogout = async () => {
 .logout-btn:hover {
   background: var(--status-danger-bg);
   color: #EF4444;
+}
+@media (max-width: 1180px) {
+  .sidebar {
+    width: min(var(--sidebar-width), calc(100vw - var(--spacing-8)));
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .sidebar--open { visibility: visible; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
 }
 </style>

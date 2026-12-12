@@ -28,7 +28,7 @@
       <button
         type="button"
         class="sl-btn sl-btn-sm severity-chip"
-        style="background: var(--accent-blue-soft); border-color: transparent; color: var(--color-primary)"
+        style="background: var(--primary-light); border-color: transparent; color: var(--primary-text)"
         :class="{ 'is-active': activeFilter === 'low' }"
         @click="toggleFilter('low')"
       >
@@ -195,12 +195,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .severity-chip {
   cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.15s ease;
+  transition: box-shadow 0.15s ease;
 }
-.severity-chip:hover,
 .severity-chip.is-active {
-  opacity: 1;
+  box-shadow: 0 0 0 2px var(--border-focus);
 }
 .sl-alert-item.is-resolved {
   opacity: 0.7;

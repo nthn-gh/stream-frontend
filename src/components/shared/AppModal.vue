@@ -31,7 +31,7 @@
             </button>
           </div>
 
-          <div class="px-6 py-6 overflow-y-auto flex-1">
+          <div class="app-modal__body px-6 py-6 overflow-y-auto flex-1">
             <slot />
           </div>
 
@@ -178,7 +178,9 @@ defineExpose({ focusInitial })
 }
 .app-modal__footer {
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
+.app-modal__body { min-height: 0; }
 .app-modal__title {
   color: var(--text-primary);
 }
@@ -210,5 +212,16 @@ defineExpose({ focusInitial })
   .modal-overlay-enter-active .app-modal__panel {
     transition: none;
   }
+}
+@media (max-width: 767px) {
+  .app-modal__overlay { padding: var(--spacing-4); }
+  .app-modal__panel {
+    width: 100%;
+    max-width: none;
+    height: calc(100dvh - var(--spacing-8));
+    max-height: none;
+  }
+  .app-modal__header,.app-modal__footer { padding: var(--spacing-4); }
+  .app-modal__body { padding: var(--spacing-4); }
 }
 </style>

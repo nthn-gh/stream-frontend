@@ -28,4 +28,17 @@ export const REPLAY_CONTENT = {
   imageLabel: (time: string, visible: number) => `Skeleton at ${time}. ${visible} of 8 joints above the confidence threshold.`,
   summary: (duration: string, samples: number, lowConfidence: number) =>
     `Duration ${duration}. ${samples} ${samples === 1 ? 'sample' : 'samples'}. ${lowConfidence} low-confidence joints across samples.`,
+  skeletonTab: 'Skeleton',
+  videoTab: 'Video',
+  videoIndicator: 'Video shared',
+  videoAction: 'View video',
+  videoLabel: 'Patient-shared session video',
+  videoNote: 'Video the patient chose to share. Deleted after 30 days.',
+  videoLoading: 'Loading video…',
+  videoMissing: 'No video was shared for this session.',
+  videoExpired: 'This video has expired.',
+  videoUnavailable: "Video isn't available yet.",
+  videoFailed: 'Could not load this video. Please try again.',
+  videoListFailed: 'Could not check which videos are available.',
+  retryVideoList: 'Retry video list',
 }

@@ -26,7 +26,7 @@
 
 .adm-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));
   gap: var(--spacing-6);
 }
 
@@ -216,4 +216,11 @@
 .adm-pagination__buttons {
   display: flex;
   gap: var(--spacing-2);
+}
+@media (max-width: 1180px) {
+  .adm-input,.adm-select,.adm-check { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .adm-field--grow { max-width: none; }
+  .adm-toolbar__filters { flex-basis: 100%; }
 }

@@ -24,7 +24,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   src: null,
   size: 'md',
-  color: 'var(--color-primary)',
+  color: 'var(--color-primary-solid)',
 })
 
 const sizeClass = computed(() => `sl-avatar-${props.size}`)

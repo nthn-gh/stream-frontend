@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="app-tabs-shell">
     <div class="sl-tabs app-tabs" role="tablist" :aria-label="label" @keydown="handleKeydown">
       <button
         v-for="tab in tabs"
@@ -78,9 +78,8 @@ function handleKeydown(event: KeyboardEvent) {
 </script>
 
 <style scoped>
-/* .sl-tab (stream-locked.css) is light-only and its selected colour, --color-primary on white, is
-   2.77:1. These overrides use the themed tokens: the selected label is --color-primary-solid
-   (4.83:1 on the light page) and --text-link in dark mode. */
+.app-tabs-shell { min-width: 0; }
+/* The selected label uses --primary-text (5.55:1 on white), and --text-link in dark mode. */
 /* The baseline is an inset shadow, not a border: the tab list scrolls sideways on narrow screens,
    and the spec's -1px tab overlap on a real border made it scroll vertically as well. */
 .app-tabs {
@@ -100,7 +99,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .app-tabs .sl-tab[aria-selected='true'] {
   background: var(--bg-card);
-  color: var(--color-primary-solid);
+  color: var(--primary-text);
   border-bottom-color: var(--color-primary-solid);
 }
 .dark .app-tabs .sl-tab[aria-selected='true'] {
@@ -118,5 +117,8 @@ function handleKeydown(event: KeyboardEvent) {
 .app-tabs .sl-tab:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: -2px;
+}
+@media (max-width: 1180px) {
+  .app-tabs .sl-tab { min-height: 44px; }
 }
 </style>

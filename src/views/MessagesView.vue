@@ -255,6 +255,7 @@ onBeforeUnmount(() => {
 .messages-thread {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .thread-header {
   display: flex;
@@ -293,6 +294,14 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: var(--spacing-4) var(--spacing-5);
   border-top: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .messages-shell { grid-template-columns: minmax(0, 1fr); }
+  .messages-list { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
+  .messages-thread { min-height: 320px; }
+  .thread-composer { padding: var(--spacing-4); }
+  .thread-composer .sl-input { min-width: 0; }
+  .thread-bubble { max-width: 90%; overflow-wrap: anywhere; }
 }
 /* Icon-only send control: a flex box so the icon is centred, 48px to match the input beside it
    (and clear the 44px touch target). The old markup used .sl-btn-icon without .sl-btn, so it

@@ -27,7 +27,10 @@
             </AppBadge>
           </td>
           <td>
-            <AppButton v-if="row.finished && replayIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.action }}</AppButton>
+            <div v-if="row.finished && (replayIds.has(row.id) || videoIds.has(row.id))" class="media-actions">
+              <AppButton v-if="replayIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.action }}</AppButton>
+              <AppButton v-if="videoIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.videoAction }}</AppButton>
+            </div>
             <span v-else class="cell-note">{{ REPLAY_CONTENT.missing }}</span>
           </td>
         </tr>
@@ -69,6 +72,7 @@ const props = defineProps<{
   /** Newest first (buildHistoryRows sorts them). */
   rows: HistoryRow[]
   replayIds: Set<string>
+  videoIds: Set<string>
 }>()
 defineEmits<{ openReplay: [sessionId: string] }>()
 
@@ -103,6 +107,7 @@ const view = computed(() => pageOf(props.rows, page.value))
   color: var(--text-muted);
   font-size: var(--font-size-sm);
 }
+.media-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
 
 .cell-date {
   white-space: nowrap;

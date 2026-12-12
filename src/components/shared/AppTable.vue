@@ -49,6 +49,8 @@ defineProps<{
 .app-table {
   background: var(--bg-card);
   border-color: var(--border);
+  min-width: 0;
+  max-width: 100%;
 }
 .app-table :deep(thead th) {
   background: var(--bg-input);
@@ -76,6 +78,7 @@ defineProps<{
    scroll container instead of stretching the page sideways. */
 .sl-table-scroll {
   position: relative;
+  width: 100%;
 }
 .sl-table-scroll:focus-visible {
   outline: 2px solid var(--border-focus);

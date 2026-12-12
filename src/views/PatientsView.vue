@@ -61,7 +61,8 @@
       </div>
 
       <!-- Table -->
-      <div v-else>
+      <div v-else class="patient-table-section">
+        <div class="patient-table-scroll" role="region" aria-label="Patient list" tabindex="0">
         <table class="data-table">
           <thead>
             <tr>
@@ -95,6 +96,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
 
         <!-- Pagination -->
         <div v-if="totalPages > 1" class="table-footer">
@@ -252,8 +254,8 @@ onMounted(async () => {
    border/text), not the neutral bordered-card look AppButton's native
    secondary variant provides, so no clean native match exists. */
 .btn-secondary {
-  background: white;
-  color: var(--primary);
+  background: var(--bg-card);
+  color: var(--primary-text);
   border: 1px solid var(--primary);
   cursor: pointer;
   height: 40px;
@@ -342,7 +344,11 @@ onMounted(async () => {
 .data-table {
   width: 100%;
   border-collapse: collapse;
+  min-width: 640px;
 }
+.patient-table-section { min-width: 0; }
+.patient-table-scroll { width: 100%; overflow-x: auto; }
+.patient-table-scroll:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 
 .data-table th {
   text-align: left;
@@ -385,7 +391,7 @@ onMounted(async () => {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-full);
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white;
   font-size: var(--font-size-xs);
   font-weight: 700;
@@ -428,7 +434,7 @@ onMounted(async () => {
   border-radius: var(--radius-md);
   font: inherit;
   font-size: var(--font-size-sm);
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -459,5 +465,14 @@ onMounted(async () => {
 .pagination {
   display: flex;
   gap: var(--spacing-2);
+}
+@media (max-width: 1180px) {
+  .btn-secondary,.btn-sm { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  .table-header,.table-controls,.table-footer { flex-wrap: wrap; gap: var(--spacing-3); }
+  .table-controls,.search-input { width: 100%; }
+  .table-controls > select { flex: 1; }
+  .patient-email { overflow-wrap: anywhere; }
 }
 </style>

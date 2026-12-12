@@ -84,10 +84,8 @@ const ariaLabel = computed(() => `${props.label}: ${props.value}, ${props.linkTe
 
    Surface, border, text and shadow use the themed tokens (--bg-card, --border,
    --text-primary, --text-secondary, --shadow-card) so the card follows light and dark.
-   --stat-accent is a local alias, not a new design token: --color-primary-solid
-   (#0A79AD) is 4.83:1 on the light card but only about 3.0:1 on the dark card
-   (#1E293B), too low for 14px link text, so dark mode uses --text-link (#38BDF8, about
-   6.8:1). The status tints on the icon tile are themed in main.css.
+   --stat-accent follows --primary-text: #096F9F on the light card (5.55:1),
+   #38BDF8 on the dark card (6.83:1). The icon tile tints are themed in main.css.
 
    The card is an inline-size container so the decorative icon tile can step aside when
    the card is narrow. Container queries measure the content box, so the 300px card
@@ -95,7 +93,7 @@ const ariaLabel = computed(() => `${props.label}: ${props.value}, ${props.linkTe
    icon tile + "View patient list" + a 3-digit value fit on one line each (measured:
    48 + 16 + 109 + 16 + 61 + 50 = 300). */
 .stat-card {
-  --stat-accent: var(--color-primary-solid);
+  --stat-accent: var(--primary-text);
   container: stat-card / inline-size;
   display: flex;
   align-items: center;

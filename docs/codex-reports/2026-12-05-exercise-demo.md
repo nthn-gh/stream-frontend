@@ -110,6 +110,53 @@ Environment notes: `JAVA_HOME` was not set and Android Studio's `jbr` folder has
 8. Airplane mode, then open the details screen: no crash, no broken image (the demo area shows "Demo unavailable" or the loading block).
 9. Portal (after the migration + upload): Patient profile -> Assign exercise -> pick Elbow Flexion: the demo previews; Wrist Bend: "Demo coming soon". Exercise Plans tab: thumbnail beside Elbow Flexion.
 
+## Follow-up: demo placement
+
+**Status (revision 3):** implemented in the working tree, **not committed** (waiting for your commit approval). Built and unit-tested [TEST]; **not seen on a device** [NOT RUN]. Android only; the portal is untouched.
+
+**Phone check: not received.** The line you sent was still the empty template (`<shows/hidden, readable?>`, `Pause <holds frame / jumps to frame 1>` ...), so I fixed nothing from it and recorded nothing as a result. The pause result is still **not reported**.
+
+**Files (all in `STREAM`):** `ui/screens/ExerciseSessionScreen.kt`, `ui/screens/session/SessionCameraOverlays.kt`, `ui/screens/session/ExerciseDemoSections.kt`, `ui/components/ExerciseDemoMedia.kt` (icon button removed), `res/values/strings.xml` + `res/values-fil/strings.xml` (one new string, `demo_watch_then_copy`), `ExerciseDemoTest.kt`.
+
+### B: did the panel grow at rep start before Task 3?
+
+**No. The growth came from the demo.** At HEAD before Task 3 (`bb24e21`) the control panel does not depend on the calibration phase: the only place that file reads it in the panel is Pause's enabled flag (`ExerciseSessionScreen.kt:702`), so the content, and the height, are the same in get-ready and in the reps. Measured on the current code **without a demo** (`SessionPanelHeadroomTest`, 360 x 800, 1.0x): camera area 454.7 dp in the `calibrating` fixture and 454.7 dp in the `normal` fixture. The 454 -> 320 dp drop I reported only existed because my reps-phase demo added height. So I applied your first rule.
+
+**What it does now:**
+- The panel has the **same height in get-ready and in the reps** (tested at 1.0x, 1.3x, 2.0x: camera 407.7 / 320 / 320 dp in both phases, no change when the reps start).
+- The reps-phase demo "uses only the space left": a panel at its get-ready height has **no spare room at all** (it holds the safety card, the counter and Pause / Finish, nothing else), so the demo **starts hidden** (that is under your 96 dp limit). A **Show demo** button sits **beside the counter** (under it at large text), 52 dp, in a row that is reserved in both phases, so showing the button costs no height at the rep start.
+- **Show demo is the patient's own choice:** tapping it puts the picture (<= 128 dp) under the counter and the panel grows by it (the camera shrinks then, because the patient asked for it). Hide demo takes it away again. I chose this over making Show a no-op; say if you want it to do nothing when there is no room.
+- The get-ready demo and the reps demo are now **separate choices** (the card's state and the panel's state), because the reps one starts hidden and the card's starts shown.
+- **Cost:** for exercises with a demo the reserved button row makes the panel ~47 dp taller than for exercises without one (camera 407.7 vs 454.7 dp at 360 x 800, 1.0x). Exercises without a demo are unchanged.
+
+### What the rest of it does (unchanged from revision 2)
+
+- **A.** Info card kept, with the arm to use and the therapist's note. The get-ready card is horizontal: demo on the left ("Watch, then copy" above the picture, Hide demo under it), instruction + hint + countdown on the right. The card only takes the room the info card leaves, so they cannot overlap (tested). *Deviation:* the caption and Hide demo are in the left column, not under the instruction (under the instruction they made the card tall again). The picture is as large as the card allows (200 dp cap; the prompt keeps >= 152 dp of width). **412 x 915: 190 dp.** On **360 x 800** the card has no room (about 131 dp tall with an arm and a note) so the demo **starts hidden** with Show demo in the card (tapping it is respected, with scrolling).
+- **C.** Large text (1.3x, 2.0x): the demo starts hidden in the card; Show demo is under the prompt. On a 360 x 800 phone that button is **below the fold** at 1.3x and 2.0x in get-ready (the prompt fills the card; scroll the card) and at 1.3x in the reps panel; at 2.0x in the reps panel it is on screen.
+- **D.** Animations off: still frame, no Play in the session. **Session Pause / Resume** drives the demo.
+- **No demo address:** nothing demo-related in either phase; the code path is the old one.
+
+### Not changed (checked)
+
+Rep counting, calibration logic and timers, the safety card and Call 911, Pause / Finish behaviour, the camera preview and skeleton overlay, the details screen, the view model, `video_url` / `thumbnail_url`.
+
+### E. Next small task (not done): the get-ready sentence appears twice
+
+"Get into your starting position" is drawn by the get-ready card (`CalibrationOverlay`) **and** by the info card, because `ExerciseSessionViewModel.kt:267` puts the same sentence in `feedbackText`, which the info card shows as its coaching line. Cause read from the source, not reproduced on a device. Fixing it would free ~40 dp in the info card.
+
+### Gates for this follow-up
+
+| Gate | Result | Label |
+|---|---|---|
+| Android `.\gradlew.bat --offline clean assembleDebug` | BUILD SUCCESSFUL | built |
+| Android `testDebugUnitTest` (offline) | 683 tests; the only 5 failures are the pre-existing Roborazzi ones (`status_chips` 1x / 1.3x / 2x, `session_skeleton_pair_colour` / `_greyscale` 1x; proven on HEAD `bb24e21` earlier in this report). `ExerciseDemoTest` 21/21 | [TEST] |
+| What `ExerciseDemoTest` covers now | camera height identical in get-ready and reps at 1.0x / 1.3x / 2.0x; reps demo starts hidden with a labelled Show demo beside the counter (>= 48 dp, >= 8 dp from Pause); Show puts the picture (<= 128 dp) under the counter, Hide removes it; no icon-only demo controls; demo left of the instruction and Hide demo under it (412 x 915); arm and therapist note shown with the demo up; the get-ready card never overlaps the info card (412 x 915 and 360 x 800); 360 x 800 starts hidden and Show works; get-ready and reps demos are separate choices; no demo or caption without an address; plays while running, stops while paused; still frame with animations off; Pause / Finish / Call 911 / counter in view and camera >= 40% at 1.0x / 1.3x / 2.0x | [TEST] |
+| Roborazzi `verifyRoborazziDebug` | the same 5 pre-existing failures; every session snapshot passes unchanged, **nothing re-recorded**, git shows no PNG changed | [TEST] |
+| Baseline snapshots with a demo | not added (the picture comes from the network, so a snapshot depends on loading timing) | [NOT RUN] as baselines |
+| On a phone | not run by me | [NOT RUN] |
+
+**Please check on the phone and send the real answers:** (1) get-ready: does the demo show or start hidden on your phone, and is it readable; (2) does the camera still jump when the reps start (it should not); (3) does Pause hold the frame or jump to frame 1; (4) reps: Show demo beside the counter, picture under it; (5) largest text: Show demo reachable.
+
 ## Commit notes (when you approve)
 
 Nothing staged. Two files carry other uncommitted work, so stage by hunk:

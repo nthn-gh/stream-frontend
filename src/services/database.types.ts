@@ -583,6 +583,52 @@ export type Database = {
         ]
       }
       // Hand-written until types are regenerated from the live schema.
+      session_videos: {
+        Row: {
+          session_id: string
+          patient_id: string
+          storage_path: string
+          duration_ms: number
+          size_bytes: number
+          width: number
+          height: number
+          consent_version: string
+          created_at: string
+          expires_at: string
+        }
+        Insert: {
+          session_id: string
+          patient_id: string
+          storage_path: string
+          duration_ms: number
+          size_bytes: number
+          width: number
+          height: number
+          consent_version?: string
+          created_at?: string
+          expires_at?: string
+        }
+        Update: {
+          session_id?: string
+          patient_id?: string
+          storage_path?: string
+          duration_ms?: number
+          size_bytes?: number
+          width?: number
+          height?: number
+          consent_version?: string
+          created_at?: string
+          expires_at?: string
+        }
+        Relationships: [{
+          foreignKeyName: "session_videos_session_id_fkey"
+          columns: ["session_id"]
+          isOneToOne: true
+          referencedRelation: "sessions"
+          referencedColumns: ["id"]
+        }]
+      }
+      // Hand-written until types are regenerated from the live schema.
       session_replays: {
         Row: {
           session_id: string

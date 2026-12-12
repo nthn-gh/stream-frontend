@@ -665,7 +665,7 @@ onMounted(async () => {
 }
 
 .step-number.active {
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white;
 }
 
@@ -762,7 +762,7 @@ onMounted(async () => {
   width: 48px;
   height: 48px;
   border-radius: var(--radius-lg);
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
   color: white;
   display: flex;
   align-items: center;
@@ -955,7 +955,7 @@ onMounted(async () => {
   font-weight: 600;
   background: none;
   border: 1px solid var(--border);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .btn-ghost:disabled,

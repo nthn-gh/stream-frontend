@@ -187,6 +187,27 @@ test('[MOCK] replay opens on demand, plays, pauses, scrubs, and returns keyboard
   await expect(opener).toBeFocused()
 })
 
+test('[MOCK] video is listed by ID and gets a signed URL only after opening its tab', async ({ browser }) => {
+  const { backend, patient } = setup([{ id: 'V1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
+  backend.sessionVideos.push({ session_id: 'V1', storage_path: `${patient.id}/V1.mp4`, expires_at: new Date(Date.now() + DAY).toISOString() })
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  await expect(page.getByRole('button', { name: 'View video' })).toBeVisible()
+  const listCall = backend.calls.find((call) => call.path.startsWith('/rest/v1/session_videos?'))
+  expect(listCall?.path).toContain('select=session_id')
+  expect(listCall?.path).not.toContain('storage_path')
+  expect(backend.calls.some((call) => call.path.includes('/storage/v1/object/sign/'))).toBe(false)
+
+  await page.getByRole('button', { name: 'View video' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog).toContainText('No replay was shared for this session.')
+  expect(backend.calls.some((call) => call.path.includes('/storage/v1/object/sign/'))).toBe(false)
+  await dialog.getByRole('tab', { name: 'Video' }).click()
+  await expect(dialog).toContainText('Video the patient chose to share. Deleted after 30 days.')
+  await expect(dialog.locator('video[controls][playsinline][preload="none"]')).toBeVisible()
+  expect(backend.calls.filter((call) => call.path.includes('/storage/v1/object/sign/'))).toHaveLength(1)
+})
+
 test('[MOCK] no row after the list lookup shows a plain no-replay state', async ({ browser }) => {
   const { backend, patient } = setup([{ id: 'R1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
   backend.sessionReplays.push(replayRow('R1'))

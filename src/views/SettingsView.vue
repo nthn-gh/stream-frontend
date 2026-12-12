@@ -488,11 +488,11 @@ const resetSecurityForm = () => {
 }
 
 .tab-button:hover {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .tab-button--active {
-  color: var(--primary);
+  color: var(--primary-text);
   border-bottom-color: var(--primary);
 }
 
@@ -529,7 +529,7 @@ const resetSecurityForm = () => {
   justify-content: center;
   font-size: var(--font-size-3xl);
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .form-fields {
@@ -632,7 +632,7 @@ const resetSecurityForm = () => {
 .btn-ghost:hover {
   background: var(--bg-hover);
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .btn-ghost:disabled {
@@ -745,5 +745,15 @@ const resetSecurityForm = () => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+@media (max-width: 767px) {
+  .settings-tabs { overflow-x: auto; }
+  .tab-button { flex: none; min-height: 44px; white-space: nowrap; }
+  .profile-layout { flex-direction: column; }
+  .avatar-section { align-items: flex-start; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+  .form-fields,.form-group,.settings-content { min-width: 0; }
+  .form-actions { flex-wrap: wrap; }
+  .form-input { min-width: 0; min-height: 44px; }
 }
 </style>

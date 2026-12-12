@@ -3,7 +3,7 @@
     <Transition name="modal">
       <div
         v-if="isOpen"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-6"
+        class="modal-overlay-root fixed inset-0 z-[1000] flex items-center justify-center p-6"
         style="background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(4px)"
         @click.self="handleClose"
         @keydown.escape="handleClose"
@@ -672,6 +672,16 @@ select.input-field {
   .modal-card {
     border-radius: 16px !important;
   }
+}
+@media (max-width: 767px) {
+  .modal-overlay-root { padding: var(--spacing-4); }
+  .modal-card {
+    max-width: none;
+    max-height: none;
+    height: calc(100dvh - var(--spacing-8));
+  }
+  .modal-card > form,.modal-card > .overflow-y-auto { min-height: 0; }
+  .modal-footer { flex-shrink: 0; flex-wrap: wrap; }
 }
 
 /* Grid Utilities */
