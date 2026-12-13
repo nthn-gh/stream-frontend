@@ -23,6 +23,7 @@ import {
   type RuleLog,
   type RuleSession,
 } from '@/composables/sessionRules'
+import { parseSessionChecks, type SessionChecks } from '@/composables/sessionChecks'
 
 export interface PlanTarget {
   sets: number | null
@@ -88,6 +89,7 @@ export interface HistoryRow {
   accuracy: AccuracyCell
   rom: number | null
   durationSeconds: number | null
+  checks: SessionChecks
 }
 
 /** What the portal needs of a session row (SessionWithExercise satisfies it). */
@@ -141,6 +143,7 @@ export function buildHistoryRows(sessions: HistorySession[], targetFor: PlanTarg
       accuracy: accuracyFor(session, finished, target),
       rom: finished ? sessionRom(session) : null,
       durationSeconds: finished ? (session.duration_seconds ?? null) : null,
+      checks: parseSessionChecks(log?.notes),
     }
   })
   return rows.sort((a, b) => time(b.date) - time(a.date) || b.id.localeCompare(a.id))

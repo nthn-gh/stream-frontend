@@ -26,6 +26,7 @@ type Seed = {
   duration?: number
   validationStatus?: 'supported' | 'limited' | 'unavailable' | null
   validationReason?: string | null
+  notes?: string | null
 }
 
 function setup(seeds: Seed[], opts: { withPlan?: boolean } = {}) {
@@ -59,7 +60,7 @@ function setup(seeds: Seed[], opts: { withPlan?: boolean } = {}) {
       backend.sessionLogs.push({
         id: `log-${i}`, session_id: seed.id, exercise_id: seed.exercise, reps_completed: seed.reps ?? 10,
         accuracy_score: seed.accuracy ?? 80, range_of_motion: seed.rom === undefined ? 70 : seed.rom,
-        notes: 'Move your full arm into frame', created_at: started,
+        notes: seed.notes === undefined ? 'Move your full arm into frame' : seed.notes, created_at: started,
         validation_status: seed.validationStatus ?? null, validation_reason: seed.validationReason ?? null,
       })
     }
@@ -141,10 +142,41 @@ test('the history table shows each session with its reps, accuracy, ROM and stat
   // accessible table: a caption and column headers
   const table = page.getByRole('table', { name: 'Session history, newest first' })
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Date', 'Exercise', 'Reps done / prescribed', 'Accuracy', 'ROM', 'Duration', 'Status', 'Replay',
+    'Date', 'Exercise', 'Reps done / prescribed', 'Accuracy', 'ROM', 'Duration', 'Status', 'Checks', 'Replay',
   ])
   // Accuracy is its own column; the reps-based "Score" is not shown here
   await expect(table.getByRole('columnheader', { name: 'Score' })).toHaveCount(0)
+})
+
+test('[MOCK] history and media modal show readable check badges from notes', async ({ browser }) => {
+  const { backend, patient } = setup([
+    { id: 'C1', exercise: ELBOW_FLEXION, daysAgo: 7, reps: 1, notes: 'Keep going\nperson_check=ok' },
+    { id: 'C2', exercise: ELBOW_FLEXION, daysAgo: 6, reps: 2, notes: 'Keep going\nperson_check=multiple:5' },
+    { id: 'C3', exercise: ELBOW_FLEXION, daysAgo: 5, reps: 3, notes: 'Keep going\nperson_check=none:3' },
+    { id: 'C4', exercise: ELBOW_FLEXION, daysAgo: 4, reps: 4, notes: 'Keep going\nperson_check=multiple:5,none:3' },
+    { id: 'C5', exercise: ELBOW_FLEXION, daysAgo: 3, reps: 5, notes: 'Keep going\nperson_check=unavailable' },
+    { id: 'C6', exercise: ELBOW_FLEXION, daysAgo: 2, reps: 6, notes: 'Keep going\ntoo_fast=4' },
+    { id: 'C7', exercise: ELBOW_FLEXION, daysAgo: 1, reps: 7, notes: 'Old coaching cue' },
+  ])
+  backend.sessionReplays.push(replayRow('C4'))
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await open(page, patient.id, 'Sessions')
+  const rows = page.getByTestId('history-row')
+  const checks = (reps: number) => rows.filter({ hasText: `${reps} / 30 reps` }).getByTestId('cell-checks')
+  await expect(checks(1)).toContainText('One person ✓')
+  await expect(checks(2)).toContainText('Someone else in view · 5 s')
+  await expect(checks(2).getByTitle('Another face was in view for 5 seconds during reps')).toHaveCount(1)
+  await expect(checks(3)).toContainText('Patient not visible · 3 s')
+  await expect(checks(4)).toContainText('Someone else in view · 5 s')
+  await expect(checks(4)).toContainText('Patient not visible · 3 s')
+  await expect(checks(5)).toContainText('Person check unavailable')
+  await expect(checks(6)).toContainText('Too fast ×4')
+  await expect(checks(7)).toHaveText('—')
+  await expect(page.getByText('person_check=multiple:5,none:3')).toHaveCount(0)
+  await rows.filter({ hasText: '4 / 30 reps' }).getByRole('button', { name: 'View replay' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Session replay' })
+  await expect(dialog).toContainText('Someone else in view · 5 s')
+  await expect(dialog).toContainText('Patient not visible · 3 s')
 })
 
 test('[MOCK] replay opens on demand, plays, pauses, scrubs, and returns keyboard focus on Escape', async ({ browser }) => {
@@ -187,7 +219,7 @@ test('[MOCK] replay opens on demand, plays, pauses, scrubs, and returns keyboard
   await expect(opener).toBeFocused()
 })
 
-test('[MOCK] video is listed by ID and gets a signed URL only after opening its tab', async ({ browser }) => {
+test('[MOCK] View video opens the video tab and only then requests a signed URL', async ({ browser }) => {
   const { backend, patient } = setup([{ id: 'V1', exercise: ELBOW_FLEXION, daysAgo: 1 }])
   backend.sessionVideos.push({ session_id: 'V1', storage_path: `${patient.id}/V1.mp4`, expires_at: new Date(Date.now() + DAY).toISOString() })
   const page = await (await backend.newContext(browser, IDS.vera)).newPage()
@@ -200,9 +232,7 @@ test('[MOCK] video is listed by ID and gets a signed URL only after opening its 
 
   await page.getByRole('button', { name: 'View video' }).click()
   const dialog = page.getByRole('dialog', { name: 'Session replay' })
-  await expect(dialog).toContainText('No replay was shared for this session.')
-  expect(backend.calls.some((call) => call.path.includes('/storage/v1/object/sign/'))).toBe(false)
-  await dialog.getByRole('tab', { name: 'Video' }).click()
+  await expect(dialog.getByRole('tab', { name: 'Video' })).toHaveAttribute('aria-selected', 'true')
   await expect(dialog).toContainText('Video the patient chose to share. Deleted after 30 days.')
   await expect(dialog.locator('video[controls][playsinline][preload="none"]')).toBeVisible()
   expect(backend.calls.filter((call) => call.path.includes('/storage/v1/object/sign/'))).toHaveLength(1)

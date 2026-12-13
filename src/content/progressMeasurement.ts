@@ -27,7 +27,7 @@ export const PROGRESS_MEASUREMENT = {
     {
       term: 'Rule-check status',
       text:
-        'For newer sessions, the phone also saves whether its calibration and movement rules support reading that score. A limited or unavailable result is left out of the accuracy chart and the table explains why. Older sessions say "Not assessed" because they have no saved rule-check status; their scores keep the earlier display rules. These app checks are not independent clinical validation.',
+        'For newer sessions, the phone also saves whether its calibration and movement rules support reading that score. A limited or unavailable result is left out of the accuracy chart and the table explains why. Older sessions say "Not assessed" because they have no saved rule-check status; their scores keep the earlier display rules. These app checks are not independent clinical validation. Person check: the app checks that one face is in view during reps; it does not identify the patient — confirm identity from the session video.',
     },
     {
       term: 'Range of motion (ROM)',

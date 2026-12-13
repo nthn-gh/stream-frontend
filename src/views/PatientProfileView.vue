@@ -294,6 +294,10 @@
       </template>
     </AppModal>
     <AppModal v-model="isReplayOpen" :title="REPLAY_CONTENT.title" class="dash-modal">
+      <div v-if="replayCheckBadges.length" class="media-checks" aria-label="Session checks">
+        <AppBadge v-for="badge in replayCheckBadges" :key="badge.label" :variant="badge.variant"
+          :title="badge.title" :aria-label="badge.title">{{ badge.label }}</AppBadge>
+      </div>
       <AppTabs v-model="replayTab" :tabs="replayTabs" label="Session media">
         <template #skeleton>
           <SessionReplayPlayer v-if="isReplayOpen && replaySessionId && replayTab === 'skeleton' && replayIds.has(replaySessionId)" :key="replaySessionId" :session-id="replaySessionId" />
@@ -330,6 +334,7 @@ import {
   sessionScore,
 } from '@/composables/sessionRules'
 import { buildHistoryRows, buildPlanTargetLookup } from '@/composables/sessionHistory'
+import { sessionCheckBadges } from '@/composables/sessionChecks'
 import { useRoute, useRouter } from 'vue-router'
 import AssignPlanExerciseModal from '@/components/modals/AssignPlanExerciseModal.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
@@ -460,6 +465,10 @@ const historyRows = computed(() => {
   )
   return buildHistoryRows(patientSessions.value, planTargetFor)
 })
+const replayCheckBadges = computed(() => {
+  const row = historyRows.value.find((item) => item.id === replaySessionId.value)
+  return row ? sessionCheckBadges(row.checks) : []
+})
 
 async function loadReplayIds() {
   replayIds.value = new Set()
@@ -474,10 +483,10 @@ async function loadReplayIds() {
     (replayListError.value ? ' ' : '') + REPLAY_CONTENT.videoListFailed
 }
 
-function openReplay(sessionId: string) {
+function openReplay(sessionId: string, tab: 'skeleton' | 'video' = 'skeleton') {
   if (!replayIds.value.has(sessionId) && !videoIds.value.has(sessionId)) return
   replaySessionId.value = sessionId
-  replayTab.value = 'skeleton'
+  replayTab.value = tab
   isReplayOpen.value = true
 }
 
@@ -795,6 +804,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.media-checks { display: flex; flex-wrap: wrap; gap: var(--spacing-1); margin-bottom: var(--spacing-3); }
 /* AppCard/AppModal hardcode bg-white/border-slate-200/text-slate-900
    with no dark-mode handling (same gap fixed in DashboardView.vue's
    .dash-card and AdminView.vue's .dash-modal). */

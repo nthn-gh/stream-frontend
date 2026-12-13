@@ -26,10 +26,17 @@
               {{ row.finished ? 'Completed' : 'Not finished' }}
             </AppBadge>
           </td>
+          <td data-testid="cell-checks">
+            <div v-if="sessionCheckBadges(row.checks).length" class="check-badges">
+              <AppBadge v-for="badge in sessionCheckBadges(row.checks)" :key="badge.label"
+                :variant="badge.variant" :title="badge.title" :aria-label="badge.title">{{ badge.label }}</AppBadge>
+            </div>
+            <span v-else>—</span>
+          </td>
           <td>
             <div v-if="row.finished && (replayIds.has(row.id) || videoIds.has(row.id))" class="media-actions">
               <AppButton v-if="replayIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.action }}</AppButton>
-              <AppButton v-if="videoIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id)">{{ REPLAY_CONTENT.videoAction }}</AppButton>
+              <AppButton v-if="videoIds.has(row.id)" variant="secondary" @click="$emit('openReplay', row.id, 'video')">{{ REPLAY_CONTENT.videoAction }}</AppButton>
             </div>
             <span v-else class="cell-note">{{ REPLAY_CONTENT.missing }}</span>
           </td>
@@ -57,6 +64,7 @@ import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppTable from '@/components/shared/AppTable.vue'
 import { REPLAY_CONTENT } from '@/content/sessionReplay'
+import { sessionCheckBadges } from '@/composables/sessionChecks'
 import {
   accuracyNote,
   accuracyText,
@@ -74,7 +82,7 @@ const props = defineProps<{
   replayIds: Set<string>
   videoIds: Set<string>
 }>()
-defineEmits<{ openReplay: [sessionId: string] }>()
+defineEmits<{ openReplay: [sessionId: string, tab?: 'skeleton' | 'video'] }>()
 
 const columns = [
   { key: 'date', label: 'Date' },
@@ -84,6 +92,7 @@ const columns = [
   { key: 'rom', label: 'ROM' },
   { key: 'duration', label: 'Duration' },
   { key: 'status', label: 'Status' },
+  { key: 'checks', label: 'Checks' },
   { key: 'replay', label: REPLAY_CONTENT.column },
 ]
 
@@ -108,6 +117,7 @@ const view = computed(() => pageOf(props.rows, page.value))
   font-size: var(--font-size-sm);
 }
 .media-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
+.check-badges { display: flex; flex-wrap: wrap; gap: var(--spacing-1); min-width: 12rem; }
 
 .cell-date {
   white-space: nowrap;
