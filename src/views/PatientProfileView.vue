@@ -1,9 +1,18 @@
 <template>
-  <div class="page">
+  <div class="page patient-record">
     <PageHeader
       :title="patient?.name || 'Patient Profile'"
       back-to="/patients"
     >
+      <template v-if="patient && !isLoading && !loadError" #subtitle>
+        <span class="profile-meta">
+          <span>{{ patient.email }}</span>
+          <AppBadge :variant="patient.status === 'active' ? 'success' : patient.status === 'needs_attention' ? 'warning' : 'neutral'">
+            {{ formatStatus(patient.status || 'inactive') }}
+          </AppBadge>
+          <AppBadge variant="info">{{ patient.condition || 'No condition recorded' }}</AppBadge>
+        </span>
+      </template>
       <template #actions>
         <AppButton variant="secondary" @click="openNoteModal">Add Clinical Note</AppButton>
         <AppButton v-if="managedPatient" variant="primary" @click="isAssignmentOpen = true">Assign exercise</AppButton>
@@ -21,44 +30,32 @@
     </AppCard>
 
     <template v-else-if="patient">
-      <AppCard class="profile-summary">
-        <div class="profile-header">
-          <div class="profile-avatar">{{ getInitials(patient.name) }}</div>
-
-          <div class="profile-copy">
-            <p class="profile-meta">{{ patient.email }}</p>
-            <div class="badge-row">
-              <AppBadge :variant="patient.status === 'active' ? 'success' : patient.status === 'needs_attention' ? 'warning' : 'neutral'">
-                {{ formatStatus(patient.status || 'inactive') }}
-              </AppBadge>
-              <AppBadge variant="info">{{ patient.condition || 'No condition recorded' }}</AppBadge>
-            </div>
-          </div>
-
-          <div v-if="PATIENT_STATS_SHOWN" class="stats-grid">
-            <!-- No "Adherence" (plans store no frequency). Sessions and the average are hidden until
-                 the patient_stats view exists: the stored columns are stale (composables/patientStats.ts). -->
-            <div class="stat-card">
-              <div class="stat-label">Sessions</div>
-              <div class="stat-value">{{ countText(patient.total_sessions) }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Average Score</div>
-              <div class="stat-value">{{ percentText(patient.avg_accuracy) }}</div>
-            </div>
-          </div>
+      <div v-if="PATIENT_STATS_SHOWN" class="stats-grid">
+        <!-- No "Adherence" (plans store no frequency). Sessions and the average are hidden until
+             the patient_stats view exists: the stored columns are stale (composables/patientStats.ts). -->
+        <div class="stat-card">
+          <div class="stat-label">Sessions</div>
+          <div class="stat-value">{{ countText(patient.total_sessions) }}</div>
         </div>
-      </AppCard>
-
-      <div class="portal-tabs">
-        <button v-for="tab in tabs" :key="tab.id" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id">
-          {{ tab.label }}
-        </button>
+        <div class="stat-card">
+          <div class="stat-label">Average Score</div>
+          <div class="stat-value">{{ percentText(patient.avg_accuracy) }}</div>
+        </div>
       </div>
 
+      <nav class="patient-nav" aria-label="Patient record">
+        <button v-for="tab in tabs" :key="tab.id" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id">
+          <AppIcon :icon="tab.icon" size="sm" />
+          {{ tab.label }}
+        </button>
+      </nav>
+
       <div v-if="activeTab === 'overview'" class="overview-grid">
-        <AppCard>
-          <h3 class="h4">Patient Snapshot</h3>
+        <AppCard class="snapshot">
+          <div class="section-head">
+            <h2 class="h4">Patient Snapshot</h2>
+            <AppButton v-if="managedPatient" variant="secondary" @click="openStrokeTypeModal">Edit stroke type</AppButton>
+          </div>
           <div class="detail-grid">
             <div class="detail-item">
               <span class="detail-label">Age</span>
@@ -66,22 +63,14 @@
             </div>
             <div class="detail-item">
               <span class="detail-label">Stroke Type</span>
-              <span v-if="strokeTypeCode" class="detail-value stroke-type-value">
+              <span v-if="strokeTypeCode" class="detail-value">
                 {{ strokeTypeCode === 'other' ? `Other: ${patient.stroke_type_other}` : strokeTypeLabels[strokeTypeCode] }}
               </span>
               <template v-else-if="patient.stroke_type?.trim()">
-                <span class="detail-value stroke-type-value">{{ patient.stroke_type }}</span>
-                <span class="profile-meta">Recorded at registration</span>
+                <span class="detail-value">{{ patient.stroke_type }}</span>
+                <span class="list-meta">Recorded at registration</span>
               </template>
               <span v-else class="detail-value">Not recorded</span>
-              <AppButton
-                v-if="managedPatient"
-                class="stroke-type-edit"
-                variant="secondary"
-                @click="openStrokeTypeModal"
-              >
-                Edit stroke type
-              </AppButton>
             </div>
             <div class="detail-item">
               <span class="detail-label">Enrolled</span>
@@ -94,50 +83,41 @@
           </div>
         </AppCard>
 
-        <AppCard>
-          <div class="card-header">
-            <div>
-              <h3 class="h4">ROM Progress</h3>
-              <p class="card-copy">Range of motion reached in each completed session.</p>
-            </div>
-          </div>
+        <AppCard class="trend">
+          <h2 class="h4">ROM Progress</h2>
+          <p class="card-copy">Range of motion in degrees per completed session.</p>
           <div v-if="hasRomData" class="chart-wrap">
-            <Line :data="romChartData" :options="romChartOptions" />
+            <Line aria-label="Range of motion in degrees per completed session" :data="romChartData" :options="romChartOptions" />
           </div>
           <div v-else class="empty-card">No range of motion recorded yet.</div>
         </AppCard>
 
-        <AppCard>
-          <div class="card-header">
-            <div>
-              <h3 class="h4">Recent Session Scores</h3>
-              <p class="card-copy">Share of the target reps done, last 6 completed sessions.</p>
-            </div>
-          </div>
+        <AppCard class="trend">
+          <h2 class="h4">Recent Session Scores</h2>
+          <p class="card-copy">Share of target reps completed in the last 6 finished sessions.</p>
           <div v-if="hasScoreData" class="chart-wrap">
-            <Bar :data="scoreChartData" :options="barChartOptions" />
+            <Bar aria-label="Percentage of target reps completed in the last six sessions" :data="scoreChartData" :options="barChartOptions" />
           </div>
           <div v-else class="empty-card">No completed sessions with a score yet.</div>
         </AppCard>
 
-        <AppCard>
-          <h3 class="h4">Active Plan Exercises</h3>
-          <div v-if="activePlanExercises.length" class="list-stack">
-            <article v-for="exercise in activePlanExercises" :key="exercise.planExerciseId" class="list-card">
-              <div class="list-card-head">
-                <div>
-                  <h4 class="list-title">{{ exercise.name }}</h4>
-                  <p class="list-meta">
-                    {{ exercise.sets }} sets x {{ exercise.reps }} reps · {{ formatDuration(exercise.duration_seconds) }}
-                  </p>
-                  <p class="list-meta">ROM: {{ formatRom(exercise.rom_min_degrees, exercise.rom_max_degrees) }}</p>
-                  <p class="list-meta">Plan: {{ exercise.planName }}</p>
-                  <p v-if="exercise.special_instructions" class="list-copy">{{ exercise.special_instructions }}</p>
-                </div>
+        <AppCard class="active-plan">
+          <h2 class="h4">Active Plan Exercises</h2>
+          <div v-if="activePlanExercises.length">
+            <article v-for="exercise in activePlanExercises" :key="exercise.planExerciseId" class="exercise-row">
+              <div class="exercise-name">
+                <h3>{{ exercise.name }}</h3>
+                <p class="list-meta">{{ exercise.planName }}</p>
+              </div>
+              <div><span class="detail-label">Repetitions</span>{{ exercise.sets }} sets x {{ exercise.reps }} reps</div>
+              <div><span class="detail-label">Duration</span>{{ formatDuration(exercise.duration_seconds) }}</div>
+              <div><span class="detail-label">ROM</span>{{ formatRom(exercise.rom_min_degrees, exercise.rom_max_degrees) }}</div>
+              <div>
                 <AppBadge :variant="exercise.planStatus === 'completed' ? 'info' : 'success'">
                   {{ formatStatus(exercise.planStatus) }}
                 </AppBadge>
               </div>
+              <p v-if="exercise.special_instructions" class="instructions">{{ exercise.special_instructions }}</p>
             </article>
           </div>
           <div v-else class="empty-card">No active exercises assigned.</div>
@@ -158,31 +138,29 @@
       </AppCard>
 
       <AppCard v-if="activeTab === 'notes'">
-        <h3 class="h4">Clinical Notes</h3>
-
-        <div v-if="patientNotes.length" class="list-stack">
-          <article v-for="note in patientNotes" :key="note.id" class="list-card">
-            <div class="list-card-head">
-              <div>
-                <h4 class="list-title">{{ (note as { therapist?: { name?: string } | null }).therapist?.name || 'Therapist' }}</h4>
-                <p class="list-meta">{{ formatDateTime(note.created_at) }}</p>
-                <p v-if="note.session_id" class="list-meta">Linked session · {{ sessionLabel(note.session_id) }}</p>
-              </div>
+        <h2 class="h4">Clinical Notes</h2>
+        <div v-if="patientNotes.length">
+          <article v-for="note in patientNotes" :key="note.id" class="note-row">
+            <div>
+              <h3>{{ (note as { therapist?: { name?: string } | null }).therapist?.name || 'Therapist' }}</h3>
+              <time class="list-meta" :datetime="note.created_at || undefined">{{ formatDateTime(note.created_at) }}</time>
             </div>
-            <p class="list-copy">{{ note.note }}</p>
+            <div>
+              <p v-if="note.session_id" class="linked-session">Linked session · {{ sessionLabel(note.session_id) }}</p>
+              <p class="note-body">{{ note.note }}</p>
+            </div>
           </article>
         </div>
         <div v-else class="empty-card">No clinical notes have been added yet.</div>
       </AppCard>
 
       <AppCard v-if="activeTab === 'plans'">
-        <h3 class="h4">Exercise Plans</h3>
-
-        <div v-if="exercisePlans.length" class="list-stack">
-          <article v-for="plan in exercisePlans" :key="plan.id" class="list-card">
-            <div class="list-card-head">
+        <h2 class="h4">Exercise Plans</h2>
+        <div v-if="exercisePlans.length">
+          <article v-for="plan in exercisePlans" :key="plan.id" class="plan">
+            <div class="section-head">
               <div>
-                <h4 class="list-title">{{ plan.name }}</h4>
+                <h3>{{ plan.name }}</h3>
                 <p class="list-meta">{{ formatDate(plan.start_date) }} to {{ formatDate(plan.end_date) }}</p>
               </div>
               <AppBadge :variant="plan.status === 'completed' ? 'info' : plan.status === 'draft' ? 'warning' : 'success'">
@@ -190,18 +168,20 @@
               </AppBadge>
             </div>
 
-            <div v-if="plan.plan_exercises.length" class="plan-list">
-              <div v-for="entry in orderedPlanExercises(plan.plan_exercises)" :key="entry.id" class="plan-row">
-                <ExerciseDemoThumb :url="entry.exercise?.demo_url" :name="entry.exercise?.name || 'Exercise'" />
-                <div>
-                  <div class="log-title">{{ entry.exercise?.name || 'Exercise' }}</div>
-                  <div class="log-meta">
-                    {{ entry.sets ?? 0 }} sets x {{ entry.reps ?? 0 }} reps · {{ formatDuration(entry.duration_seconds ?? (entry.duration_minutes ?? 0) * 60) }}
-                  </div>
-                  <div class="log-meta">ROM: {{ formatRom(entry.rom_min_degrees, entry.rom_max_degrees) }}</div>
-                  <div class="log-meta">Difficulty: {{ formatStatus(entry.difficulty || entry.exercise?.difficulty || 'medium') }}</div>
-                  <p v-if="entry.special_instructions" class="list-copy">{{ entry.special_instructions }}</p>
+            <div v-if="plan.plan_exercises.length">
+              <div v-for="entry in orderedPlanExercises(plan.plan_exercises)" :key="entry.id" class="plan-row exercise-row">
+                <div class="exercise-name demo">
+                  <ExerciseDemoThumb :url="entry.exercise?.demo_url" :name="entry.exercise?.name || 'Exercise'" />
+                  <h4>{{ entry.exercise?.name || 'Exercise' }}</h4>
                 </div>
+                <div><span class="detail-label">Repetitions</span>{{ entry.sets ?? 0 }} sets x {{ entry.reps ?? 0 }} reps</div>
+                <div>
+                  <span class="detail-label">Duration</span>
+                  {{ formatDuration(entry.duration_seconds ?? (entry.duration_minutes ?? 0) * 60) }}
+                </div>
+                <div><span class="detail-label">ROM</span>{{ formatRom(entry.rom_min_degrees, entry.rom_max_degrees) }}</div>
+                <div><span class="detail-label">Difficulty</span>{{ formatStatus(entry.difficulty || entry.exercise?.difficulty || 'medium') }}</div>
+                <p v-if="entry.special_instructions" class="instructions">{{ entry.special_instructions }}</p>
               </div>
             </div>
             <div v-else class="empty-card">This plan has no exercises yet.</div>
@@ -333,6 +313,8 @@ import SessionReplayPlayer from '@/components/history/SessionReplayPlayer.vue'
 import SessionVideoPlayer from '@/components/history/SessionVideoPlayer.vue'
 import AppTabs from '@/components/shared/AppTabs.vue'
 import AppModal from '@/components/shared/AppModal.vue'
+import { LayoutGrid, History, ChartLine, NotebookPen, ClipboardList } from 'lucide-vue-next'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import StrokeTypeFields, {
   getStrokeTypeErrors,
@@ -343,11 +325,13 @@ import StrokeTypeFields, {
 import { useExerciseStore } from '@/stores/exerciseStore'
 import { usePatientStore } from '@/stores/patientStore'
 import { useAuthStore } from '@/stores/authStore'
-import { resolveToken } from '@/services/designTokens'
+import { useRecordChartColors } from '@/components/history/useRecordChartColors'
 import { fetchReplayIds } from '@/services/sessionReplay'
 import { fetchVideoIds } from '@/services/sessionVideo'
 import { REPLAY_CONTENT } from '@/content/sessionReplay'
 import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
+
+const chartColors = useRecordChartColors()
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Legend, Tooltip, Filler)
 
@@ -389,11 +373,11 @@ const noteForm = reactive({
 })
 
 const tabs = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'sessions', label: 'Sessions' },
-  { id: 'progress', label: 'Progress' },
-  { id: 'notes', label: 'Clinical Notes' },
-  { id: 'plans', label: 'Exercise Plans' },
+  { id: 'overview', icon: LayoutGrid, label: 'Overview' },
+  { id: 'sessions', icon: History, label: 'Sessions' },
+  { id: 'progress', icon: ChartLine, label: 'Progress' },
+  { id: 'notes', icon: NotebookPen, label: 'Clinical Notes' },
+  { id: 'plans', icon: ClipboardList, label: 'Exercise Plans' },
 ] as const
 
 const patient = computed(() => patientStore.selectedPatient)
@@ -510,9 +494,10 @@ const romChartData = computed(() => ({
     {
       label: 'ROM (degrees)',
       data: romPoints.value.map((point) => point.rom),
-      borderColor: resolveToken('--info-dark', '#2563eb'),
+      borderColor: chartColors.value.blue,
       backgroundColor: 'rgba(37, 99, 235, 0.12)',
       tension: 0.3,
+      cubicInterpolationMode: 'monotone' as const,
       fill: true,
     },
   ],
@@ -527,60 +512,50 @@ const scoreChartData = computed(() => ({
     {
       label: 'Score %',
       data: recentScoredSessions.value.map((session) => sessionScoreFor(session)),
-      backgroundColor: resolveToken('--teal', '#14b8a6'),
+      backgroundColor: chartColors.value.teal,
       borderRadius: 10,
     },
   ],
 }))
 
-const lineChartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom' as const,
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function overviewOptions(unit: '°' | '%') {
+  const { text, grid } = chartColors.value
+  const ticks = { color: text, maxTicksLimit: 6, maxRotation: 0 }
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: reducedMotion ? false as const : undefined,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks, grid: { display: false } },
+      y: {
+        ...(unit === '%' ? { min: 0, max: 100 } : {}),
+        grid: { color: grid },
+        ticks: { ...ticks, callback: (value: number | string) => `${value}${unit}` },
+      },
     },
-  },
+  }
 }
 
 // Readings of different exercises share the line, so the tooltip names the exercise.
-const romChartOptions = {
-  ...lineChartOptions,
-  plugins: {
-    ...lineChartOptions.plugins,
-    tooltip: {
-      callbacks: {
-        afterLabel: (item: { dataIndex: number }) => romPoints.value[item.dataIndex]?.session.exercise?.name ?? '',
+const romChartOptions = computed(() => {
+  const options = overviewOptions('°')
+  return {
+    ...options,
+    plugins: {
+      ...options.plugins,
+      tooltip: {
+        callbacks: {
+          afterLabel: (item: { dataIndex: number }) => romPoints.value[item.dataIndex]?.session.exercise?.name ?? '',
+        },
       },
     },
-  },
-}
+  }
+})
 
-const barChartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom' as const,
-    },
-  },
-  scales: {
-    y: {
-      min: 0,
-      max: 100,
-    },
-  },
-}
-
-function getInitials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
+const barChartOptions = computed(() => overviewOptions('%'))
 
 function formatStatus(value: string) {
   return value
@@ -806,243 +781,177 @@ onMounted(async () => {
   color: var(--text-primary);
 }
 
-.page {
+.patient-record {
+  container: record / inline-size;
   display: flex;
   flex-direction: column;
   --page-gap: var(--spacing-5);
   gap: var(--page-gap);
-}
-
-.card-header,
-.list-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.profile-meta, .detail-value { overflow-wrap: anywhere; }
-
-.profile-meta,
-.card-copy,
-.state-text,
-.list-meta,
-.log-meta,
-.empty-card,
-.list-copy {
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.state-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.state-title {
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.profile-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 20px;
-  align-items: center;
-}
-
-.profile-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--primary-light);
-  color: var(--primary-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-}
-
-.profile-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.badge-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.stat-card {
-  min-width: 120px;
-  padding: var(--spacing-4) var(--spacing-4);
-  border-radius: 16px;
-  background: var(--bg-hover);
-}
-
-.stat-label {
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.stat-value {
-  margin-top: var(--spacing-2);
-  color: var(--text-primary);
-  font-size: var(--font-size-2xl);
-  font-weight: 700;
-}
-
-.overview-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-6);
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: var(--spacing-4);
-}
-
-.detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-block: var(--spacing-3);
-  border-top: 1px solid var(--border);
-}
-
-.detail-label {
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.detail-value,
-.list-title,
-.log-title {
-  color: var(--text-primary);
-  font-size: var(--font-size-base);
-  font-weight: 700;
-}
-
-.stroke-type-value {
   overflow-wrap: anywhere;
 }
 
-.stroke-type-edit {
-  align-self: flex-start;
-  margin-top: var(--spacing-1);
-}
-
-.stroke-type-save-error {
-  margin-top: var(--spacing-4);
-}
-
-.chart-wrap {
-  height: 280px;
-  margin-top: var(--spacing-4);
-}
-
-.chart-wrap--tall {
-  height: 320px;
-}
-
-.list-stack,
-.plan-list,
-.log-list {
+.profile-meta, .section-head, .demo {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: var(--spacing-4);
+  align-items: center;
+  gap: var(--spacing-2);
 }
+.profile-meta, .section-head { flex-wrap: wrap; }
+.section-head { justify-content: space-between; }
+.profile-meta > :first-child { margin-right: var(--spacing-1); }
+.patient-record :deep(.page-header__main) { flex: 1 1 360px; }
+.patient-record :deep(.page-header__back) { align-self: center; }
 
-.list-card,
-.session-card,
-.plan-row,
-.log-row {
-  padding: var(--spacing-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-}
-
-.plan-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-4);
-}
-
-.plan-row > :last-child {
-  min-width: 0;
-}
-
-.session-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.log-row {
+.patient-nav {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
-  gap: 14px;
-  background: var(--bg-hover);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
-
-.log-note {
-  color: var(--text-primary);
+.patient-nav button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border-radius: 10px;
+  color: var(--text-secondary);
   font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.patient-nav button:hover { background: var(--bg-hover); }
+.patient-nav button[aria-pressed="true"] {
+  background: var(--primary-light);
+  color: var(--primary-text);
+}
+.patient-nav button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
 }
 
-.metrics-table {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: var(--spacing-4);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.metrics-row {
-  display: grid;
-  grid-template-columns: 1.3fr repeat(4, 1fr);
-  gap: 12px;
-  padding: var(--spacing-4) var(--spacing-4);
-  background: var(--bg-card);
-}
-
-.metrics-row--header {
-  background: var(--bg-hover);
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
+.patient-record .h4, .state-title {
+  font-size: var(--font-size-lg);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+.state-card { display: grid; justify-items: start; gap: 12px; }
+.card-copy, .list-meta, .state-text, .empty-card {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+.empty-card, .note-row, .exercise-row {
+  padding-block: var(--spacing-5);
+  border-top: 1px solid var(--border);
+}
+.empty-card, .note-row:first-child, .active-plan .exercise-row:first-child { margin-top: var(--spacing-4); }
+.note-row:last-child, .exercise-row:last-child { padding-bottom: 0; }
+
+.overview-grid, .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--page-gap);
+}
+.snapshot, .active-plan { grid-column: 1 / -1; }
+.detail-grid {
+  display: grid;
+  grid-template-columns: 0.65fr 1.45fr 1fr 1fr;
+  gap: var(--spacing-4);
+  border-top: 1px solid var(--border);
+  margin-top: var(--spacing-4);
+  padding-top: var(--spacing-4);
+}
+.detail-item { display: flex; flex-direction: column; }
+.detail-label, .stat-label {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.detail-value, .stat-value, .exercise-name h4, .note-row h3, .plan h3, .exercise-name h3 {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: var(--font-size-base);
+}
+.stroke-type-save-error { margin-top: var(--spacing-4); }
+.trend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: var(--spacing-1);
+}
+.chart-wrap {
+  position: relative;
+  min-width: 0;
+  height: clamp(218px, 24cqi, 280px);
+  margin-top: var(--spacing-4);
 }
 
-.empty-card {
-  margin-top: var(--spacing-4);
-  padding: var(--spacing-4) 0;
-  border-top: 1px solid var(--border);
+.note-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 23%) minmax(0, 1fr);
+  gap: var(--spacing-6);
+}
+.linked-session {
+  color: var(--primary-text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  margin-bottom: var(--spacing-2);
+}
+.note-body, .instructions {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  color: var(--text-primary);
+  max-width: 78ch;
+}
+.plan { margin-top: var(--spacing-4); }
+.plan + .plan { margin-top: var(--spacing-8); }
+.plan .section-head {
+  background: var(--bg-input);
+  padding: var(--spacing-4);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.exercise-row {
+  display: grid;
+  grid-template-columns: 2fr 1.25fr repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--spacing-4);
+  font-variant-numeric: tabular-nums;
+}
+.demo { gap: var(--spacing-3); }
+.instructions {
+  grid-column: 1 / -1;
+  padding-left: var(--spacing-3);
+  border-left: 3px solid var(--teal);
+}
+
+@container record (max-width: 820px) {
+  .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .trend { display: block; grid-row: auto; }
+  .patient-nav .app-icon { display: none; }
+  .exercise-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .exercise-name { grid-column: 1 / -1; }
+}
+@container record (max-width: 660px) {
+  .patient-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .patient-nav button { grid-column: span 2; }
+  .patient-nav button:nth-last-child(-n+2) { grid-column: span 3; }
+  .detail-grid, .exercise-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .note-row { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-3); }
+  .profile-meta > :first-child { flex-basis: 100%; }
+  .patient-record :deep(.page-header__actions) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .patient-record :deep(.page-header__actions .app-button) {
+    height: auto;
+    min-height: 44px;
+    padding: 6px;
+  }
 }
 
 .form-group {
@@ -1107,30 +1016,5 @@ onMounted(async () => {
   background: rgba(239, 68, 68, 0.08);
   color: var(--status-danger-text);
 }
-
-@media (max-width: 1080px) {
-  .overview-grid,
-  .stats-grid,
-  .log-row,
-  .metrics-row {
-    grid-template-columns: 1fr;
-  }
-
-  .profile-header { grid-template-columns: auto minmax(0, 1fr); }
-}
-@media (max-width: 767px) {
-  .profile-copy,.profile-meta,.overview-grid,.detail-grid { min-width: 0; }
-
-  .detail-grid { grid-template-columns: 1fr; }
-  .card-header, .list-card-head { flex-wrap: wrap; }
-  .session-header,.plan-row { flex-wrap: wrap; }
-}
-
-.profile-summary{background:linear-gradient(105deg,var(--bg-card) 52%,color-mix(in srgb,var(--bg-card) 40%,var(--primary-light)))}
-.profile-avatar{color:#fff;background:var(--color-primary-solid)}
-.profile-copy .profile-meta{font-size:16px;color:var(--text-primary);font-weight:600}
-.profile-header{gap:16px}
-.overview-grid .h4{font-size:18px}
-@media(max-width:600px){.profile-avatar{width:44px;height:44px}.profile-copy .profile-meta{font-size:14px}}
 
 </style>

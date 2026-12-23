@@ -37,6 +37,18 @@ import { PROGRESS_MEASUREMENT } from '@/content/progressMeasurement'
   cursor: pointer;
 }
 
+.measure-summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-inline: auto 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.measure[open] .measure-summary::after { transform: rotate(225deg); }
+
 .measure-summary:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;

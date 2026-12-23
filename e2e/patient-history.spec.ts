@@ -571,3 +571,52 @@ test('an error loading the sessions shows the error state with Retry, never an e
   await page.getByRole('button', { name: 'Sessions', exact: true }).click()
   await expect(page.getByTestId('history-row')).toHaveCount(7)
 })
+
+test('[MOCK] patient tabs share an alignment and keep the full record in bounds', async ({ browser }) => {
+  const { backend, patient } = setup(rich)
+  backend.sessionReplays.push(replayRow('E3'))
+  const text = 'First line\n' + 'LongEntry'.repeat(18) + '\nLast line'
+  backend.planExercises[0]!.special_instructions = text
+  const page = await (await backend.newContext(browser, IDS.vera)).newPage()
+  await page.route('**/rest/v1/session_notes*', (route) => route.fulfill({
+    json: [{ id: 'note', session_id: 'E3', note: text, created_at: ago(2), therapist: { name: 'Test therapist' } }],
+  }))
+  await page.goto(`/#/patients/${patient.id}`)
+  const nav = page.getByRole('navigation', { name: 'Patient record' })
+  await expect(nav.getByRole('button')).toHaveCount(5)
+
+  for (const width of [390, 1024, 1536]) {
+    await page.setViewportSize({ width, height: 850 })
+    for (const name of ['Overview', 'Sessions', 'Progress', 'Clinical Notes', 'Exercise Plans']) {
+      const tab = nav.getByRole('button', { name, exact: true })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-pressed', 'true')
+      if (name === 'Sessions') await expect(page.getByRole('button', { name: 'View replay' })).toBeVisible()
+      if (name === 'Clinical Notes' || name === 'Exercise Plans') {
+        const entry = page.getByText(text, { exact: true })
+        await expect(entry).toBeVisible()
+        await expect(entry).toHaveCSS('white-space', 'pre-wrap')
+      }
+      if (name === 'Overview' || name === 'Progress') {
+        const charts = page.locator('canvas')
+        await expect(charts).toHaveCount(2)
+        if (width === 1536) {
+          await expect.poll(async () => charts.evaluateAll(([a, b]) =>
+            Math.abs(a!.getBoundingClientRect().top - b!.getBoundingClientRect().top),
+          )).toBeLessThan(2)
+        }
+      }
+      await expect.poll(() => nav.evaluate((bar) => {
+        const bounds = bar.getBoundingClientRect()
+        const record = bar.parentElement!
+        const panel = bar.nextElementSibling!.getBoundingClientRect()
+        return document.documentElement.scrollWidth <= innerWidth &&
+          Math.abs(bounds.left - panel.left) <= 1 && Math.abs(bounds.right - panel.right) <= 1 &&
+          [...record.querySelectorAll('.sl-table-scroll, canvas, article, .app-card, button')].every((item) => {
+            const rect = item.getBoundingClientRect()
+            return item.scrollWidth <= item.clientWidth + 1 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+          })
+      }), { message: name + ' at ' + width + 'px' }).toBe(true)
+    }
+  }
+})

@@ -1,8 +1,8 @@
 <template>
   <section class="progress" aria-labelledby="progress-heading">
     <div class="progress-head">
-      <h3 id="progress-heading" class="h4">Progress over time</h3>
-      <p class="progress-copy">One point per completed session, for one exercise at a time.</p>
+      <h2 id="progress-heading" class="h4">Progress over time</h2>
+      <p class="progress-copy">Each point represents one completed session. Sessions are evenly spaced, from oldest to newest.</p>
     </div>
 
     <div v-if="!options.length" class="progress-empty" data-testid="progress-empty">
@@ -36,7 +36,7 @@
           <figure class="chart-figure" data-testid="accuracy-figure">
             <figcaption class="chart-title">
               <span class="chart-name">Accuracy</span>
-              <span class="chart-unit">0 to 100, higher is closer to the target range</span>
+              <span class="chart-unit">Higher percentages are closer to the target range.</span>
             </figcaption>
             <div v-if="accuracy.length" class="chart-wrap">
               <Line :data="accuracyData" :options="accuracyOptions" :aria-label="accuracyLabel" />
@@ -54,7 +54,7 @@
           <figure class="chart-figure" data-testid="rom-figure">
             <figcaption class="chart-title">
               <span class="chart-name">Range of motion</span>
-              <span class="chart-unit">degrees, largest single movement in the session</span>
+              <span class="chart-unit">Largest single movement per session, in degrees.</span>
             </figcaption>
             <div v-if="rom.length" class="chart-wrap">
               <Line :data="romData" :options="romOptions" :aria-label="romLabel" />
@@ -68,18 +68,18 @@
         </div>
 
         <AppTable
-          class="chart-table"
+          class="records chart-table"
           :caption="`Sessions behind the charts: ${selected?.name}, oldest first`"
           :columns="tableColumns"
         >
           <tr v-for="row in inRange" :key="row.id" data-testid="progress-row">
             <th scope="row" class="cell-date">{{ dateTimeText(row.date) }}</th>
-            <td>{{ repsText(row) }}</td>
-            <td>
+            <td data-label="Reps done / prescribed">{{ repsText(row) }}</td>
+            <td data-label="Accuracy">
               <span>{{ accuracyText(row.accuracy) }}</span>
               <span v-if="accuracyNote(row.accuracy)" class="cell-note">{{ accuracyNote(row.accuracy) }}</span>
             </td>
-            <td>{{ romText(row.rom) }}</td>
+            <td data-label="ROM">{{ romText(row.rom) }}</td>
           </tr>
         </AppTable>
       </template>
@@ -123,7 +123,9 @@ import {
   type RangeKey,
   type SeriesPoint,
 } from '@/composables/progressSeries'
-import { resolveToken } from '@/services/designTokens'
+import { useRecordChartColors } from '@/components/history/useRecordChartColors'
+
+const chartColors = useRecordChartColors()
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Legend, Tooltip)
 
@@ -205,44 +207,44 @@ function dataset(points: SeriesPoint[], label: string, colour: string, pointStyl
 }
 
 const accuracyData = computed(() =>
-  dataset(accuracy.value, 'Accuracy (%)', resolveToken('--info-dark', '#2563EB'), 'circle'),
+  dataset(accuracy.value, 'Accuracy (%)', chartColors.value.blue, 'circle'),
 )
-const romData = computed(() => dataset(rom.value, 'Range of motion (degrees)', resolveToken('--teal', '#14B8A6'), 'triangle'))
+const romData = computed(() => dataset(rom.value, 'Range of motion (degrees)', chartColors.value.teal, 'triangle'))
 
 function chartOptions(points: () => SeriesPoint[], yTitle: string, valueText: (value: number) => string, yAxis: object) {
   return computed<ChartOptions<'line'>>(() => {
-    const text = resolveToken('--text-muted', '#646A77')
-    const grid = resolveToken('--border', '#E2E8F0')
+    const { text, grid } = chartColors.value
     return {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: reducedMotion ? false : undefined,
-    plugins: {
-      legend: { display: false }, // one dataset per chart; the figure caption names it
-      tooltip: {
-        callbacks: {
-          title: (items: TooltipItem<'line'>[]) => dateTimeText(points()[items[0]!.dataIndex]?.row.date ?? null),
-          label: (item: TooltipItem<'line'>) => `${yTitle}: ${valueText(item.parsed.y ?? 0)}`,
-          afterLabel: (item: TooltipItem<'line'>) => {
-            const row = points()[item.dataIndex]?.row
-            return row ? repsText(row) : ''
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 6 } },
+      animation: reducedMotion ? false : undefined,
+      plugins: {
+        legend: { display: false }, // one dataset per chart; the figure caption names it
+        tooltip: {
+          callbacks: {
+            title: (items: TooltipItem<'line'>[]) => dateTimeText(points()[items[0]!.dataIndex]?.row.date ?? null),
+            label: (item: TooltipItem<'line'>) => `${yTitle}: ${valueText(item.parsed.y ?? 0)}`,
+            afterLabel: (item: TooltipItem<'line'>) => {
+              const row = points()[item.dataIndex]?.row
+              return row ? repsText(row) : ''
+            },
           },
         },
       },
-    },
-    scales: {
-      x: {
-        title: { display: true, text: 'Session date (one point per session, evenly spaced)', color: text },
-        ticks: { color: text },
-        grid: { color: grid },
+      scales: {
+        x: {
+          title: { display: true, text: 'Session date', color: text },
+          ticks: { color: text, maxTicksLimit: 6, maxRotation: 0 },
+          grid: { color: grid },
+        },
+        y: {
+          title: { display: true, text: yTitle, color: text },
+          ticks: { color: text, maxTicksLimit: 6, maxRotation: 0 },
+          grid: { color: grid },
+          ...yAxis,
+        },
       },
-      y: {
-        title: { display: true, text: yTitle, color: text },
-        ticks: { color: text },
-        grid: { color: grid },
-        ...yAxis,
-      },
-    },
     }
   })
 }
@@ -253,7 +255,10 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
 })
 </script>
 
+<style scoped src="./recordTables.css"></style>
 <style scoped>
+.progress { container: progress / inline-size; }
+
 .progress-head {
   display: flex;
   flex-direction: column;
@@ -280,8 +285,8 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
 }
 
 .filters {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
   gap: var(--spacing-4);
   margin-bottom: var(--spacing-4);
 }
@@ -290,7 +295,13 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
-  min-width: 220px;
+  min-width: 0;
+}
+
+.filter select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .filter-label {
@@ -303,6 +314,8 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-6);
+  padding-top: var(--spacing-5);
+  border-top: 1px solid var(--border);
 }
 
 .chart-figure {
@@ -325,7 +338,9 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
 }
 
 .chart-wrap {
-  height: 280px;
+  position: relative;
+  min-width: 0;
+  height: clamp(240px, 26cqi, 300px);
 }
 
 .chart-empty,
@@ -337,18 +352,39 @@ const romOptions = chartOptions(() => rom.value, 'Range of motion (degrees)', (v
   margin-top: var(--spacing-6);
 }
 
-.cell-date {
-  white-space: nowrap;
-}
-
 .cell-note {
   display: block;
   font-size: var(--font-size-xs);
 }
 
-@media (max-width: 1080px) {
-  .charts {
-    grid-template-columns: 1fr;
+@container progress (min-width: 780px) {
+  .chart-figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: start;
   }
+}
+@container progress (width < 780px) {
+  .charts { grid-template-columns: minmax(0, 1fr); }
+}
+@container progress (width < 580px) {
+  .chart-table :deep(.sl-data-table thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .chart-table :deep(table.sl-data-table), .chart-table :deep(.sl-data-table tbody),
+  .chart-table :deep(td[data-label]::before) { display: block; }
+  .chart-table :deep(.sl-data-table tbody tr) { display: grid; }
+  .chart-table :deep(.sl-data-table tbody tr + tr) { border-top: 1px solid var(--border); }
+  .chart-table :deep(.sl-data-table tbody tr > *) { min-width: 0; height: auto; border: 0; padding: 0; }
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .chart-table :deep(tbody tr) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cell-date { grid-column: 1 / -1; }
+  .chart-table :deep(td[data-label="Reps done / prescribed"]) { grid-column: 1 / -1; }
 }
 </style>
