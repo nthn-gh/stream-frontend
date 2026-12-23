@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader title="Messages" subtitle="Secure messaging with patients and caregivers." />
+    <PageHeader title="Messages" />
 
     <p v-if="error" class="t-body-sm" style="color: var(--color-error-text); margin-bottom: var(--spacing-4)">{{ error }}</p>
 
@@ -23,6 +23,7 @@
             :key="conversation.patientId"
             type="button"
             class="conversation-row"
+            :aria-pressed="conversation.patientUserId === activePatientUserId"
             :class="{ 'is-active': conversation.patientUserId === activePatientUserId }"
             @click="selectConversation(conversation)"
           >
@@ -37,7 +38,7 @@
             <span v-if="conversation.unreadCount" class="sl-badge sl-badge-info" style="flex-shrink: 0">{{ conversation.unreadCount }}<span class="sr-only"> unread</span></span>
           </button>
           <p v-if="!filteredConversations.length" class="t-body-sm text-secondary" style="padding: var(--spacing-4)">
-            No patients to message yet.
+            {{ search ? 'No matching patients.' : 'No patients to message yet.' }}
           </p>
         </div>
       </div>
@@ -58,7 +59,7 @@
               <p class="t-body-sm">{{ message.content }}</p>
             </div>
             <p v-if="!activeThread.length" class="t-body-sm text-secondary" style="text-align: center; padding: var(--spacing-6)">
-              No messages yet. Say hello.
+              No messages yet.
             </p>
           </div>
           <form class="thread-composer" @submit.prevent="handleSend">
@@ -184,15 +185,12 @@ onBeforeUnmount(() => {
 .input-icon-wrap .sl-input {
   padding-left: 40px;
 }
-/* The shell is .sl-card (always white) but the text colours it inherits follow the theme, which
-   left names and incoming bubbles light-on-white in dark mode. Use the same surface and text
-   tokens as the other cards so both follow the theme. */
 .messages-shell {
   padding: 0;
   display: grid;
   grid-template-columns: clamp(220px, 40%, 320px) minmax(0, 1fr);
   overflow: hidden;
-  min-height: 520px;
+  height: max(510px, calc(100dvh - var(--header-height) - 2 * var(--padding-page) - 68px));
   background: var(--bg-card);
   border-color: var(--border);
   box-shadow: var(--shadow-card);
@@ -215,9 +213,11 @@ onBeforeUnmount(() => {
 }
 .messages-list {
   border-right: 1px solid var(--border);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .conversation-row {
   display: flex;
@@ -238,6 +238,7 @@ onBeforeUnmount(() => {
 }
 .conversation-row.is-active {
   background: var(--primary-light);
+  box-shadow: inset 3px 0 var(--teal);
 }
 .conversation-name,
 .thread-name {
@@ -256,6 +257,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .thread-header {
   display: flex;
@@ -274,6 +276,7 @@ onBeforeUnmount(() => {
 }
 .thread-bubble {
   max-width: 70%;
+  overflow-wrap: anywhere;
   padding: 12px 16px;
   border-radius: var(--radius-lg);
 }
@@ -296,9 +299,9 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 @media (max-width: 767px) {
-  .messages-shell { grid-template-columns: minmax(0, 1fr); }
-  .messages-list { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
-  .messages-thread { min-height: 320px; }
+  .messages-shell { height: max(560px, calc(100dvh - 164px)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .messages-list { max-height: 214px; border-right: none; border-bottom: 1px solid var(--border); }
+  .messages-thread { min-height: 0; }
   .thread-composer { padding: var(--spacing-4); }
   .thread-composer .sl-input { min-width: 0; }
   .thread-bubble { max-width: 90%; overflow-wrap: anywhere; }

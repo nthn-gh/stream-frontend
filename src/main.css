@@ -6,7 +6,7 @@
 
 :root {
   /* BACKGROUNDS */
-  --bg-app: #F0F4F8;
+  --bg-app: #F8FAFC;
   --bg-card: #FFFFFF;
   --bg-sidebar: #FFFFFF;
   --bg-header: rgba(255, 255, 255, 0.97);
@@ -73,7 +73,7 @@
   --status-neutral-text: #475569;
 
   /* SHADOWS */
-  --shadow-card: 0 1px 4px rgba(15,23,42,0.06), 0 2px 8px rgba(15,23,42,0.04);
+  --shadow-card: 0 1px 2px rgba(15,23,42,0.04);
   --shadow-elevated: 0 4px 16px rgba(15,23,42,0.10);
   --shadow-sidebar: 2px 0 8px rgba(15,23,42,0.06);
 
@@ -93,21 +93,17 @@
   --font-size-4xl: 36px;
   --font-size-5xl: 48px;
 
-  /* LAYOUT -- spec density (design/stream-portal.html): page padding 32px,
-     header 72px. Card padding and grid gap are the spec's 24px
-     (--spacing-6) and are used directly; the old --padding-card/--gap
-     tokens were removed. Sidebar width stays 224px (deferred to the
-     responsive-layout pass). */
-  --padding-page: var(--spacing-8);
-
-  /* SIDEBAR */
-  --sidebar-width: 224px;
+  /* Shared alignment for the fixed header and content column. */
+  --portal-width: 1440px;
+  --padding-page: clamp(20px, 2.4vw, 40px);
+  --sidebar-width: 240px;
   --sidebar-collapsed: 64px;
-  --header-height: 72px;
+  --header-height: 68px;
 }
 
 /* DARK MODE */
 .dark {
+  color-scheme: dark;
   /* BACKGROUNDS */
   --bg-app: #0F172A;
   --bg-card: #1E293B;
@@ -219,7 +215,6 @@ body {
 *:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
-  border-radius: var(--radius-md);
 }
 
 /* Typography scale -- the legacy class names, now mapped onto the locked spec
@@ -306,4 +301,50 @@ body {
 }
 @media (max-width: 1180px) {
   .app-button { min-width: 44px; min-height: 44px; }
+}
+
+/* Common form and list surfaces for the portal. */
+.sl-select {
+  background-color: var(--bg-input);
+  border-color: var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+.sl-card {
+  background: var(--bg-card);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-lg);
+}
+.sl-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--text-secondary);
+}
+.sl-empty-state > svg { flex: none; }
+.portal-tabs {
+  display: flex;
+  gap: var(--spacing-5);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.portal-tabs button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--spacing-1);
+  border-bottom: 3px solid transparent;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.portal-tabs button:focus-visible { outline-offset: -3px; }
+.portal-tabs button:hover, .portal-tabs button[aria-pressed="true"] {
+  color: var(--primary-text);
+  border-bottom-color: var(--primary);
+}
+@media (max-width: 767px) {
+  .portal-tabs { gap: 0 var(--spacing-3); flex-wrap: wrap; }
+  .portal-tabs button { padding-inline: 2px; }
 }

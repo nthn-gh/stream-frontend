@@ -1,13 +1,10 @@
 <template>
   <div class="page">
-    <PageHeader
-      title="Assign Exercise Plan"
-      subtitle="Create a real Supabase-backed plan that the Android patient app can load immediately."
-    />
+    <PageHeader title="Assign Exercise Plan" />
 
-    <AppCard class="dash-card">
+    <AppCard>
       <div class="step-indicator">
-        <div v-for="(step, index) in steps" :key="step" class="step-item">
+        <div v-for="(step, index) in steps" :key="step" class="step-item" :aria-current="currentStep === index ? 'step' : undefined">
           <div class="step-number" :class="{ active: currentStep === index, complete: currentStep > index }">
             {{ index + 1 }}
           </div>
@@ -16,29 +13,28 @@
       </div>
     </AppCard>
 
-    <AppCard v-if="isBootstrapping" class="state-card dash-card">
+    <AppCard v-if="isBootstrapping" class="state-card">
       <p class="state-title">Loading assignment data</p>
-      <p class="state-copy">Fetching patients and exercise library from Supabase.</p>
+      <p class="state-copy">Loading patients and exercises…</p>
     </AppCard>
 
-    <AppCard v-else-if="bootstrapError" class="state-card dash-card">
+    <AppCard v-else-if="bootstrapError" class="state-card">
       <p class="state-title">Unable to load assignment data</p>
       <p class="state-copy">{{ bootstrapError }}</p>
-      <AppButton variant="secondary" class="btn-secondary" @click="initialize">Retry</AppButton>
+      <AppButton variant="secondary" @click="initialize">Retry</AppButton>
     </AppCard>
 
     <template v-else>
-      <AppCard v-if="currentStep === 0" class="dash-card">
+      <AppCard v-if="currentStep === 0">
         <div class="section-header">
           <div>
-            <h3 class="h3">Select Patient</h3>
-            <p class="section-copy">The plan will be written against the selected patient profile.</p>
+            <h3 class="h4">Select Patient</h3>
           </div>
         </div>
 
         <div class="search-input">
           <AppIcon :icon="Search" size="sm" class="search-icon" />
-          <input v-model.trim="patientSearch" type="text" placeholder="Search patients by name or email" />
+          <input v-model.trim="patientSearch" aria-label="Find a patient" type="text" placeholder="Search patients by name or email" />
         </div>
 
         <div v-if="filteredPatients.length === 0" class="empty-state">
@@ -52,6 +48,7 @@
             :key="patient.id"
             type="button"
             class="patient-card"
+            :aria-pressed="selectedPatient?.id === patient.id"
             :class="{ selected: selectedPatient?.id === patient.id }"
             @click="selectPatient(patient)"
           >
@@ -71,7 +68,7 @@
               with a linked patient app account.
             </span>
             <span v-else>
-              but this patient is missing a linked patient app account, so Android cannot resolve the profile.
+              requires a linked account. Ask the patient to register in the STREAM app with the email on file.
             </span>
           </p>
         </div>
@@ -81,18 +78,18 @@
         </div>
       </AppCard>
 
-      <AppCard v-if="currentStep === 1" class="dash-card">
+      <AppCard v-if="currentStep === 1">
         <div class="section-header">
           <div>
-            <h3 class="h3">Select Exercises</h3>
+            <h3 class="h4">Select Exercises</h3>
             <p class="section-copy">Choose one or more exercises for {{ selectedPatient?.name }}.</p>
           </div>
         </div>
 
         <div class="filters-row">
           <div class="filter-group">
-            <label class="filter-label">Category</label>
-            <select v-model="filters.category" class="sl-select sl-select-md">
+            <label for="field-filters-category" class="filter-label">Category</label>
+            <select id="field-filters-category" v-model="filters.category" class="sl-select sl-select-md">
               <option value="all">All Categories</option>
               <option value="upper_body">Upper Body</option>
               <option value="lower_body">Lower Body</option>
@@ -102,8 +99,8 @@
           </div>
 
           <div class="filter-group">
-            <label class="filter-label">Difficulty</label>
-            <select v-model="filters.difficulty" class="sl-select sl-select-md">
+            <label for="field-filters-difficulty" class="filter-label">Difficulty</label>
+            <select id="field-filters-difficulty" v-model="filters.difficulty" class="sl-select sl-select-md">
               <option value="">All Levels</option>
               <option value="easy">Easy</option>
               <option value="medium">Medium</option>
@@ -112,10 +109,10 @@
           </div>
 
           <div class="filter-group">
-            <label class="filter-label">Search</label>
+            <label for="field-filters-search" class="filter-label">Search</label>
             <div class="search-input">
               <AppIcon :icon="Search" size="sm" class="search-icon" />
-              <input v-model.trim="filters.search" type="text" placeholder="Search exercises..." />
+              <input id="field-filters-search" v-model.trim="filters.search" type="text" placeholder="Search exercises..." />
             </div>
           </div>
         </div>
@@ -141,7 +138,7 @@
                 type="checkbox"
                 :checked="isExerciseSelected(exercise.id)"
                 @change="toggleExercise(exercise)"
-                class="exercise-checkbox"
+                class="exercise-checkbox" :aria-label="exercise.name"
               />
             </div>
             <div class="exercise-badges">
@@ -158,7 +155,7 @@
           <div class="selected-tags">
             <span v-for="exercise in selectedExercises" :key="exercise.id" class="selected-tag">
               {{ exercise.name }}
-              <button type="button" class="tag-remove" @click="removeExercise(exercise.id)">
+              <button type="button" class="tag-remove" :aria-label="'Remove ' + exercise.name" @click="removeExercise(exercise.id)">
                 <AppIcon :icon="X" size="sm" />
               </button>
             </span>
@@ -166,17 +163,17 @@
         </div>
 
         <div class="step-actions">
-          <AppButton variant="secondary" class="btn-ghost" @click="previousStep">Back</AppButton>
+          <AppButton variant="secondary" @click="previousStep">Back</AppButton>
           <AppButton variant="primary" :disabled="selectedExercises.length === 0" @click="nextStep">
             Continue to Plan Details
           </AppButton>
         </div>
       </AppCard>
 
-      <AppCard v-if="currentStep === 2" class="dash-card">
+      <AppCard v-if="currentStep === 2">
         <div class="section-header">
           <div>
-            <h3 class="h3">Configure Plan</h3>
+            <h3 class="h4">Configure Plan</h3>
             <p class="section-copy">
               Saving assigns these exercises to the patient and sends them a notification.
             </p>
@@ -185,18 +182,18 @@
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label">Plan Name</label>
-            <input v-model.trim="planForm.name" type="text" class="form-input" placeholder="Stroke Recovery Week 1" />
+            <label for="field-planForm-name" class="form-label">Plan Name</label>
+            <input id="field-planForm-name" v-model.trim="planForm.name" type="text" class="form-input" placeholder="Stroke Recovery Week 1" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">Start Date</label>
-            <input v-model="planForm.startDate" type="date" class="form-input" />
+            <label for="field-planForm-startDate" class="form-label">Start Date</label>
+            <input id="field-planForm-startDate" v-model="planForm.startDate" type="date" class="form-input" />
           </div>
 
           <div class="form-group">
-            <label class="form-label">End Date</label>
-            <input v-model="planForm.endDate" type="date" class="form-input" />
+            <label for="field-planForm-endDate" class="form-label">End Date</label>
+            <input id="field-planForm-endDate" v-model="planForm.endDate" type="date" class="form-input" />
           </div>
         </div>
 
@@ -205,29 +202,28 @@
             <div class="config-header">
               <div>
                 <h5 class="exercise-config-title">{{ exercise.name }}</h5>
-                <p class="exercise-desc">Plan row will use this exercise in the selected order.</p>
               </div>
             </div>
 
             <div class="form-grid-small">
               <div class="form-group">
-                <label class="form-label">Sets</label>
-                <input v-model.number="exerciseConfig[exercise.id]!.sets" type="number" min="1" class="form-input" />
+                <label :for="'config-sets-' + exercise.id" class="form-label">Sets</label>
+                <input :id="'config-sets-' + exercise.id" v-model.number="exerciseConfig[exercise.id]!.sets" type="number" min="1" class="form-input" />
               </div>
 
               <div class="form-group">
-                <label class="form-label">Reps</label>
-                <input v-model.number="exerciseConfig[exercise.id]!.reps" type="number" min="1" class="form-input" />
+                <label :for="'config-reps-' + exercise.id" class="form-label">Reps</label>
+                <input :id="'config-reps-' + exercise.id" v-model.number="exerciseConfig[exercise.id]!.reps" type="number" min="1" class="form-input" />
               </div>
 
               <div class="form-group">
-                <label class="form-label">Duration (seconds)</label>
-                <input v-model.number="exerciseConfig[exercise.id]!.durationSeconds" type="number" min="1" class="form-input" />
+                <label :for="'config-durationSeconds-' + exercise.id" class="form-label">Duration (seconds)</label>
+                <input :id="'config-durationSeconds-' + exercise.id" v-model.number="exerciseConfig[exercise.id]!.durationSeconds" type="number" min="1" class="form-input" />
               </div>
 
               <div class="form-group">
-                <label class="form-label">Difficulty</label>
-                <select v-model="exerciseConfig[exercise.id]!.difficulty" class="sl-select sl-select-md">
+                <label :for="'config-difficulty-' + exercise.id" class="form-label">Difficulty</label>
+                <select :id="'config-difficulty-' + exercise.id" v-model="exerciseConfig[exercise.id]!.difficulty" class="sl-select sl-select-md">
                   <option value="easy">Easy</option>
                   <option value="medium">Medium</option>
                   <option value="hard">Hard</option>
@@ -235,20 +231,20 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label">ROM Min</label>
-                <input v-model.number="exerciseConfig[exercise.id]!.romMinDegrees" type="number" min="0" class="form-input" />
+                <label :for="'config-romMinDegrees-' + exercise.id" class="form-label">ROM Min</label>
+                <input :id="'config-romMinDegrees-' + exercise.id" v-model.number="exerciseConfig[exercise.id]!.romMinDegrees" type="number" min="0" class="form-input" />
               </div>
 
               <div class="form-group">
-                <label class="form-label">ROM Max</label>
-                <input v-model.number="exerciseConfig[exercise.id]!.romMaxDegrees" type="number" min="0" class="form-input" />
+                <label :for="'config-romMaxDegrees-' + exercise.id" class="form-label">ROM Max</label>
+                <input :id="'config-romMaxDegrees-' + exercise.id" v-model.number="exerciseConfig[exercise.id]!.romMaxDegrees" type="number" min="0" class="form-input" />
               </div>
             </div>
 
             <div class="form-group instructions-group">
-              <label class="form-label">Special Instructions</label>
+              <label :for="'config-specialInstructions-' + exercise.id" class="form-label">Special Instructions</label>
               <textarea
-                v-model.trim="exerciseConfig[exercise.id]!.specialInstructions"
+                :id="'config-specialInstructions-' + exercise.id" v-model.trim="exerciseConfig[exercise.id]!.specialInstructions"
                 rows="3"
                 class="form-textarea"
                 placeholder="Breathing cues, posture reminders, or pain precautions"
@@ -262,38 +258,38 @@
           <p>{{ assignmentError }}</p>
         </div>
 
-        <div v-if="assignmentLog.length > 0" class="message-box info">
-          <p class="message-title">Assignment log</p>
+        <details v-if="assignmentLog.length" class="message-box info">
+          <summary>Assignment details</summary>
           <ul class="log-list">
             <li v-for="entry in assignmentLog" :key="entry">{{ entry }}</li>
           </ul>
-        </div>
+        </details>
 
         <div class="step-actions">
-          <AppButton variant="secondary" class="btn-ghost" :disabled="isCreating" @click="previousStep">Back</AppButton>
+          <AppButton variant="secondary" :disabled="isCreating" @click="previousStep">Back</AppButton>
           <AppButton variant="primary" :disabled="!isValidPlan || isCreating" @click="createPlan">
             {{ isCreating ? 'Saving Plan...' : 'Create Exercise Plan' }}
           </AppButton>
         </div>
       </AppCard>
 
-      <AppCard v-if="currentStep === 3" class="dash-card">
+      <AppCard v-if="currentStep === 3">
         <div class="success-state">
           <div class="success-icon">
             <Check :size="40" aria-hidden="true" />
           </div>
           <h2 class="h2">Plan Created Successfully</h2>
           <p class="state-copy">
-            The plan was saved for {{ selectedPatient?.name }} and should be available to the linked Android patient account.
+            The plan was saved for {{ selectedPatient?.name }}.
           </p>
-          <div v-if="assignmentLog.length > 0" class="message-box info">
-            <p class="message-title">Write log</p>
+          <details v-if="assignmentLog.length" class="message-box info">
+            <summary>Assignment details</summary>
             <ul class="log-list">
               <li v-for="entry in assignmentLog" :key="entry">{{ entry }}</li>
             </ul>
-          </div>
+          </details>
           <div class="success-actions">
-            <AppButton variant="secondary" class="btn-ghost" @click="resetForm">Create Another Plan</AppButton>
+            <AppButton variant="secondary" @click="resetForm">Create Another Plan</AppButton>
             <AppButton variant="primary" @click="$router.push(`/patients/${selectedPatient?.id}`)">View Patient</AppButton>
           </div>
         </div>
@@ -304,7 +300,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { Search, X, Check } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
 import AppIcon from '@/components/shared/AppIcon.vue'
@@ -318,7 +314,6 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 import type { Exercise, ExerciseDifficulty, Patient } from '@/types'
 
 const route = useRoute()
-const router = useRouter()
 const patientStore = usePatientStore()
 const exerciseStore = useExerciseStore()
 const authStore = useAuthStore()
@@ -488,8 +483,8 @@ async function initialize() {
     appendLog(`Loaded ${patientStore.patients.length} patients and ${exerciseStore.library.length} exercises`)
     const patient = patientStore.patients.find((entry) => entry.id === route.query.patientId)
     if (patient) selectPatient(patient)
-  } catch (error: any) {
-    bootstrapError.value = error.message || patientStore.error || exerciseStore.error || 'Unable to load assignment data.'
+  } catch (error) {
+    bootstrapError.value = (error instanceof Error && error.message) || patientStore.error || exerciseStore.error || 'Unable to load assignment data.'
   } finally {
     if (patientStore.error || exerciseStore.error) {
       bootstrapError.value =
@@ -511,7 +506,7 @@ async function createPlan() {
 
   if (!selectedPatient.value.user_id) {
     assignmentError.value =
-      'This patient record is missing a linked patient app account, so Android cannot match the logged-in patient to this plan.'
+      'Ask the patient to link their STREAM account before assigning a plan.'
     appendLog('Blocked assignment because the selected patient has no linked patient app account')
     return
   }
@@ -532,7 +527,7 @@ async function createPlan() {
 
   try {
     appendLog(`Saving plan for ${selectedPatient.value.name}`)
-    appendLog('Using the linked patient app account so Android can resolve the same profile')
+    appendLog('Verified the linked patient account')
 
     exerciseStore.clearPlan()
 
@@ -559,7 +554,7 @@ async function createPlan() {
     )
 
     if (!result.success) {
-      throw new Error(result.error || exerciseStore.error || 'Supabase rejected the plan insert.')
+      throw new Error(result.error || exerciseStore.error || 'Unable to save the plan. Please try again.')
     }
 
     createdPlanId.value = result.plan.id
@@ -569,23 +564,10 @@ async function createPlan() {
     } else {
       toast.info('Plan saved, but the patient could not be notified.')
     }
-    console.info('[AssignExerciseView] Plan created', {
-      patientName: selectedPatient.value.name,
-      planId: result.plan.id,
-      exerciseNames: selectedExercises.value.map((exercise) => exercise.name),
-      notificationCreated: result.notificationCreated,
-      therapistId: authStore.therapistProfile.id,
-    })
-
     currentStep.value = 3
-  } catch (error: any) {
-    assignmentError.value = error.message || 'Failed to create exercise plan.'
+  } catch (error) {
+    assignmentError.value = (error instanceof Error && error.message) || 'Failed to create exercise plan.'
     appendLog(`Create plan failed: ${assignmentError.value}`)
-    console.error('[AssignExerciseView] Failed to create plan', {
-      error,
-      patientName: selectedPatient.value.name,
-      therapistId: authStore.therapistProfile.id,
-    })
   } finally {
     isCreating.value = false
   }
@@ -613,19 +595,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* AppCard hardcodes bg-white/border-slate-200/shadow-md with no
-   dark-mode handling (same gap fixed in DashboardView.vue). */
-.dash-card {
-  background: var(--bg-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-card);
-}
 
 .page {
   display: flex;
   flex-direction: column;
-  /* published so PageHeader can subtract the flex gap from its 32px bottom margin */
-  --page-gap: var(--spacing-6);
+  --page-gap: var(--spacing-5);
   gap: var(--page-gap);
 }
 
@@ -653,9 +627,10 @@ onMounted(async () => {
 }
 
 .step-number {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-lg);
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  border-radius: 50%;
   background: var(--bg-hover);
   color: var(--text-muted);
   display: flex;
@@ -670,8 +645,8 @@ onMounted(async () => {
 }
 
 .step-number.complete {
-  background: var(--gradient-success);
-  color: white;
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
 }
 
 .step-label {
@@ -718,7 +693,7 @@ onMounted(async () => {
 
 .search-input input {
   width: 100%;
-  height: 40px;
+  height: 44px;
   padding: 0 var(--spacing-3) 0 calc(var(--spacing-3) * 2 + 16px);
   background: var(--bg-input);
   border: 1px solid var(--border);
@@ -731,8 +706,8 @@ onMounted(async () => {
 .patient-grid,
 .exercise-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--spacing-6);
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--spacing-3);
   margin-top: var(--spacing-4);
 }
 
@@ -759,11 +734,11 @@ onMounted(async () => {
 }
 
 .patient-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-lg);
-  background: var(--color-primary-solid);
-  color: white;
+  width: 40px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -847,7 +822,7 @@ onMounted(async () => {
 }
 
 .form-input {
-  height: 40px;
+  height: 44px;
   padding: 0 var(--spacing-3);
 }
 
@@ -939,31 +914,6 @@ onMounted(async () => {
   margin-top: var(--spacing-4);
 }
 
-/* .btn-primary removed: every "primary" action button in this file now
-   renders through AppButton's own native primary variant. .btn-ghost/
-   .btn-secondary are kept -- transparent bg + var(--primary) text
-   isn't AppButton's native filled/var(--text-primary) secondary look,
-   so no clean native match exists. */
-.btn-ghost,
-.btn-secondary {
-  cursor: pointer;
-  height: 40px;
-  padding: 0 var(--spacing-5);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--primary-text);
-}
-
-.btn-ghost:disabled,
-.btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .success-state {
   text-align: center;
   padding: var(--spacing-8) var(--spacing-4);
@@ -993,5 +943,30 @@ onMounted(async () => {
   .form-grid-small {
     grid-template-columns: 1fr;
   }
+}
+summary { cursor: pointer; text-align: left; color: var(--primary-text); }
+.log-list { text-align: left; overflow-wrap: anywhere; }
+.patient-info, .exercise-info { overflow-wrap: anywhere; }
+.patient-card:hover, .exercise-card:hover { border-color: var(--primary); }
+.search-input input:focus, .form-input:focus, .form-textarea:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.step-item:not(:last-child)::after {
+  content: "";
+  width: clamp(16px, 4vw, 72px);
+  margin-left: var(--spacing-2);
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 880px) {
+  .step-item:not(:last-child)::after { display: none; }
+  .step-indicator { justify-content: flex-start; gap: var(--spacing-2); }
+  .step-item:not([aria-current]) .step-label { display: none; }
+  .tag-remove { min-width: 44px; min-height: 44px; justify-content: center; }
+  .step-actions, .success-actions { flex-wrap: wrap; }
+  .step-actions > *, .success-actions > * { flex: 1 1 auto; }
+}
+@media (max-width: 380px) {
+  .step-item:not([aria-current]) { display: none; }
 }
 </style>

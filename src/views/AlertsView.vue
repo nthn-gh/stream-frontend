@@ -12,6 +12,7 @@
         class="sl-btn sl-btn-sm severity-chip"
         style="background: var(--color-error-bg); border-color: transparent; color: var(--color-error-text)"
         :class="{ 'is-active': activeFilter === 'high' }"
+        :aria-pressed="activeFilter === 'high'"
         @click="toggleFilter('high')"
       >
         High &middot; {{ counts.high }}
@@ -21,6 +22,7 @@
         class="sl-btn sl-btn-sm severity-chip"
         style="background: var(--color-warning-bg); border-color: transparent; color: var(--color-warning-text)"
         :class="{ 'is-active': activeFilter === 'moderate' }"
+        :aria-pressed="activeFilter === 'moderate'"
         @click="toggleFilter('moderate')"
       >
         Moderate &middot; {{ counts.moderate }}
@@ -30,6 +32,7 @@
         class="sl-btn sl-btn-sm severity-chip"
         style="background: var(--primary-light); border-color: transparent; color: var(--primary-text)"
         :class="{ 'is-active': activeFilter === 'low' }"
+        :aria-pressed="activeFilter === 'low'"
         @click="toggleFilter('low')"
       >
         Low &middot; {{ counts.low }}
@@ -51,10 +54,10 @@
       <AppSkeleton variant="card" height="100px" />
     </div>
 
-    <div v-else-if="displayedAlerts.length === 0" class="sl-card sl-empty-state">
+    <div v-else-if="displayedAlerts.length === 0" class="sl-card sl-empty-state" role="status">
       <CheckCircle :size="40" aria-hidden="true" style="color: var(--color-success); margin-bottom: var(--spacing-4)" />
-      <p class="t-body-md">No alerts to show.</p>
-      <p class="t-body-sm text-secondary" style="margin-top: 4px">All patients are on track, or try a different filter.</p>
+      <p class="t-body-md">{{ activeFilter ? 'No matching alerts' : 'No alerts to show' }}</p>
+      <p class="t-body-sm text-secondary" style="margin-top: 4px">{{ activeFilter ? 'Clear the severity filter to see other alerts.' : 'New alerts will appear here.' }}</p>
     </div>
 
     <div v-else style="display: flex; flex-direction: column; gap: var(--spacing-4)">
@@ -76,7 +79,7 @@
           <div v-if="alert.resolved" class="row" style="margin-top: 4px">
             <span class="sl-badge sl-badge-neutral">Resolved</span>
           </div>
-          <div v-else class="row" style="display: flex; gap: 8px; margin-top: 4px">
+          <div v-else class="row" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
             <AppButton size="small" @click="viewPatient(alert.patient_id)">View patient</AppButton>
             <AppButton variant="secondary" size="small" :loading="resolvingId === alert.id" @click="handleResolve(alert.id)">
               Mark resolved
@@ -201,11 +204,9 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 2px var(--border-focus);
 }
 .sl-alert-item.is-resolved {
-  opacity: 0.7;
+  background: var(--bg-input);
 }
-/* .sl-alert-item and the empty-state .sl-card are always white, but the text colours they
-   inherit follow the theme, so patient names were light-on-white (about 1.1:1) in dark mode.
-   Same fix as Messages: use the themed surface and text tokens. */
+
 .sl-alert-item,
 .sl-empty-state {
   background: var(--bg-card);
@@ -225,5 +226,11 @@ onBeforeUnmount(() => {
 }
 .sl-checkbox-row {
   color: var(--text-primary);
+}
+.sl-alert-item { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .severity-chip { flex: 1; padding-inline: 8px; }
+  .sl-checkbox-row { width: 100%; min-height: 44px; }
+  .sl-alert-item__icon { display: none; }
 }
 </style>

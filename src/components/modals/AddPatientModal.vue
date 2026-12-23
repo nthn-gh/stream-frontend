@@ -11,7 +11,7 @@
         <div
           v-if="isOpen"
           class="modal-card w-full max-w-[600px] max-h-[90vh] flex flex-col"
-          style="border-radius: 20px"
+          style="border-radius: var(--radius-lg)"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-title"
@@ -43,7 +43,7 @@
                   display: flex;
                   align-items: center;
                   justify-content: center;
-                  transition: all 150ms;
+                  transition: background-color 150ms, border-color 150ms;
                 "
                 aria-label="Close modal"
               >
@@ -67,7 +67,7 @@
                 gap: 10px;
                 background: rgba(251, 191, 36, 0.12);
                 border: 1px solid rgba(251, 191, 36, 0.4);
-                border-radius: 12px;
+                border-radius: var(--radius-md);
                 padding: 12px 14px;
                 margin-bottom: 16px;
               "
@@ -202,7 +202,7 @@
               <div
                 style="
                   background: var(--bg-input);
-                  border-radius: 12px;
+                  border-radius: var(--radius-md);
                   padding: 12px 20px;
                   font-size: 16px;
                   font-weight: 600;
@@ -216,7 +216,7 @@
               <div
                 style="
                   background: var(--bg-input);
-                  border-radius: 12px;
+                  border-radius: var(--radius-md);
                   padding: 12px 20px;
                   font-size: 18px;
                   font-weight: 700;
@@ -534,8 +534,8 @@ const handleSubmit = async () => {
   color: var(--text-primary);
   background: var(--bg-input);
   border: 2px solid transparent;
-  border-radius: 12px;
-  transition: all 150ms;
+  border-radius: var(--radius-md);
+  transition: background-color 150ms, border-color 150ms;
   outline: none;
 }
 
@@ -594,19 +594,18 @@ select.input-field {
   color: var(--text-primary);
 }
 
-/* Password Requirements */
 /* Buttons */
 .btn-secondary {
   height: 44px;
-  padding: 0 24px;
-  font-size: 16px;
+  padding: 0 var(--spacing-4);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-primary);
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 150ms;
+  transition: background-color 150ms, border-color 150ms;
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -621,15 +620,15 @@ select.input-field {
 
 .btn-primary {
   height: 44px;
-  padding: 0 24px;
-  font-size: 16px;
+  padding: 0 var(--spacing-4);
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-on-primary);
   background: var(--color-primary-solid);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all 150ms;
+  transition: background-color 150ms, border-color 150ms;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -670,7 +669,7 @@ select.input-field {
   }
 
   .modal-card {
-    border-radius: 16px !important;
+    border-radius: var(--radius-lg) !important;
   }
 }
 @media (max-width: 767px) {

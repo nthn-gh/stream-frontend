@@ -2,21 +2,20 @@
   <div class="page">
     <!-- Success Toast -->
     <transition name="fade">
-      <div v-if="successMessage" class="success-toast">
+      <div v-if="successMessage" class="success-toast" role="status">
         {{ successMessage }}
       </div>
     </transition>
 
-    <PageHeader title="Settings" subtitle="Manage your profile and preferences" />
+    <PageHeader title="Settings" />
 
     <!-- Tabs -->
-    <div class="settings-tabs">
+    <div class="portal-tabs">
       <button
         v-for="tab in tabs"
         :key="tab.key"
         @click="activeTab = tab.key"
-        class="tab-button"
-        :class="{ 'tab-button--active': activeTab === tab.key }"
+        :aria-pressed="activeTab === tab.key"
       >
         {{ tab.label }}
       </button>
@@ -26,7 +25,7 @@
     <div class="settings-content">
       <!-- Profile Tab -->
       <div v-if="activeTab === 'profile'">
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4" style="margin-bottom: var(--spacing-6)">Profile Information</h3>
 
           <div class="profile-layout">
@@ -35,26 +34,14 @@
               <div class="avatar-large">
                 {{ initials }}
               </div>
-              <AppButton
-                variant="secondary"
-                class="btn-ghost"
-                style="margin-top: var(--spacing-3)"
-                disabled
-                title="Photo upload isn't available yet"
-              >
-                Change Photo
-              </AppButton>
-              <p class="caption" style="color: var(--text-muted); margin-top: var(--spacing-2); text-align: center">
-                Not available yet
-              </p>
             </div>
 
             <!-- Form Fields -->
             <div class="form-fields">
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">Full Name</label>
-                  <input v-model="profileForm.name" type="text" class="form-input" />
+                  <label for="field-profileForm-name" class="form-label">Full Name</label>
+                  <input id="field-profileForm-name" v-model="profileForm.name" type="text" class="form-input" />
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="settings-email">Email</label>
@@ -92,7 +79,7 @@
               </div>
 
               <div class="form-actions">
-                <AppButton variant="secondary" class="btn-ghost" @click="resetProfileForm">Cancel</AppButton>
+                <AppButton variant="secondary" @click="resetProfileForm">Cancel</AppButton>
                 <AppButton variant="primary" :disabled="isSaving || !therapistProfile" @click="saveProfile">
                   {{ isSaving ? 'Saving...' : 'Save Changes' }}
                 </AppButton>
@@ -104,27 +91,27 @@
 
       <!-- Security Tab -->
       <div v-if="activeTab === 'security'" class="settings-section">
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4" style="margin-bottom: var(--spacing-4)">Change Password</h3>
 
           <div class="form-container">
             <div class="form-group">
-              <label class="form-label">Current Password</label>
-              <input v-model="securityForm.currentPassword" type="password" class="form-input" />
+              <label for="field-securityForm-currentPassword" class="form-label">Current Password</label>
+              <input id="field-securityForm-currentPassword" v-model="securityForm.currentPassword" type="password" class="form-input" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">New Password</label>
-              <input v-model="securityForm.newPassword" type="password" class="form-input" />
+              <label for="field-securityForm-newPassword" class="form-label">New Password</label>
+              <input id="field-securityForm-newPassword" v-model="securityForm.newPassword" type="password" class="form-input" />
             </div>
 
             <div class="form-group">
-              <label class="form-label">Confirm New Password</label>
-              <input v-model="securityForm.confirmPassword" type="password" class="form-input" />
+              <label for="field-securityForm-confirmPassword" class="form-label">Confirm New Password</label>
+              <input id="field-securityForm-confirmPassword" v-model="securityForm.confirmPassword" type="password" class="form-input" />
             </div>
 
             <div class="form-actions">
-              <AppButton variant="secondary" class="btn-ghost" @click="resetSecurityForm">Cancel</AppButton>
+              <AppButton variant="secondary" @click="resetSecurityForm">Cancel</AppButton>
               <AppButton variant="primary" :disabled="isSaving" @click="updatePassword">
                 {{ isSaving ? 'Updating...' : 'Update Password' }}
               </AppButton>
@@ -132,22 +119,11 @@
           </div>
         </AppCard>
 
-        <AppCard class="dash-card">
-          <h3 class="h4" style="margin-bottom: var(--spacing-2)">Two-Factor Authentication</h3>
-          <p class="caption" style="color: var(--text-muted); margin-bottom: var(--spacing-4)">
-            Add an extra layer of security to your account
-          </p>
-
-          <AppButton variant="secondary" class="btn-ghost" disabled title="Two-factor authentication isn't available yet">
-            Enable 2FA
-          </AppButton>
-          <p class="caption" style="color: var(--text-muted); margin-top: var(--spacing-2)">Not available yet</p>
-        </AppCard>
       </div>
 
       <!-- Notifications Tab -->
       <div v-if="activeTab === 'notifications'">
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4" style="margin-bottom: var(--spacing-6)">Notification Preferences</h3>
 
           <div class="notification-list">
@@ -159,7 +135,7 @@
                 </p>
               </div>
               <label class="toggle">
-                <input type="checkbox" v-model="notificationForm.patientAlerts" />
+                <input type="checkbox" v-model="notificationForm.patientAlerts" aria-label="Patient alerts" />
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -172,7 +148,7 @@
                 </p>
               </div>
               <label class="toggle">
-                <input type="checkbox" v-model="notificationForm.emailNotifications" />
+                <input type="checkbox" v-model="notificationForm.emailNotifications" aria-label="Email notifications" />
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -185,7 +161,7 @@
                 </p>
               </div>
               <label class="toggle">
-                <input type="checkbox" v-model="notificationForm.sessionReminders" />
+                <input type="checkbox" v-model="notificationForm.sessionReminders" aria-label="Session reminders" />
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -207,13 +183,13 @@
 
       <!-- Preferences Tab -->
       <div v-if="activeTab === 'preferences'">
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4" style="margin-bottom: var(--spacing-4)">Display Preferences</h3>
 
           <div class="form-container">
             <div class="form-group">
-              <label class="form-label">Theme</label>
-              <select v-model="preferencesForm.theme" class="sl-select">
+              <label for="field-preferencesForm-theme" class="form-label">Theme</label>
+              <select id="field-preferencesForm-theme" v-model="preferencesForm.theme" class="sl-select">
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
                 <option value="system">System</option>
@@ -221,8 +197,8 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">Date Format</label>
-              <select v-model="preferencesForm.dateFormat" class="sl-select">
+              <label for="field-preferencesForm-dateFormat" class="form-label">Date Format</label>
+              <select id="field-preferencesForm-dateFormat" v-model="preferencesForm.dateFormat" class="sl-select">
                 <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                 <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                 <option value="YYYY-MM-DD">YYYY-MM-DD</option>
@@ -230,8 +206,8 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">Time Format</label>
-              <select v-model="preferencesForm.timeFormat" class="sl-select">
+              <label for="field-preferencesForm-timeFormat" class="form-label">Time Format</label>
+              <select id="field-preferencesForm-timeFormat" v-model="preferencesForm.timeFormat" class="sl-select">
                 <option value="12h">12 Hour</option>
                 <option value="24h">24 Hour</option>
               </select>
@@ -451,49 +427,12 @@ const resetSecurityForm = () => {
 </script>
 
 <style scoped>
-/* AppCard hardcodes bg-white/border-slate-200/shadow-md with no
-   dark-mode handling (same gap fixed in DashboardView.vue). */
-.dash-card {
-  background: var(--bg-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-card);
-}
 
 .page {
   display: flex;
   flex-direction: column;
-  /* published so PageHeader can subtract the flex gap from its 32px bottom margin */
-  --page-gap: var(--spacing-6);
+  --page-gap: var(--spacing-5);
   gap: var(--page-gap);
-}
-
-.settings-tabs {
-  display: flex;
-  gap: var(--spacing-2);
-  border-bottom: 2px solid var(--border);
-  margin-bottom: var(--spacing-4);
-}
-
-.tab-button {
-  padding: var(--spacing-3) var(--spacing-4);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tab-button:hover {
-  color: var(--primary-text);
-}
-
-.tab-button--active {
-  color: var(--primary-text);
-  border-bottom-color: var(--primary);
 }
 
 .settings-content {
@@ -509,7 +448,7 @@ const resetSecurityForm = () => {
 /* Profile Layout */
 .profile-layout {
   display: flex;
-  gap: var(--spacing-8);
+  gap: var(--spacing-5);
 }
 
 .avatar-section {
@@ -520,9 +459,9 @@ const resetSecurityForm = () => {
 }
 
 .avatar-large {
-  width: 96px;
-  height: 96px;
-  border-radius: var(--radius-lg);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
   background: var(--primary-light);
   display: flex;
   align-items: center;
@@ -604,40 +543,9 @@ const resetSecurityForm = () => {
 .form-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--spacing-2);
   margin-top: var(--spacing-2);
-}
-
-/* .btn-primary removed: every "primary" action button in this file now
-   renders through AppButton's own native primary variant. .btn-ghost
-   is kept -- transparent background + var(--text-secondary) text isn't
-   AppButton's native secondary look (var(--bg-card) filled,
-   var(--text-primary) text), so no clean native match exists. */
-.btn-ghost {
-  background: none;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  height: 40px;
-  padding: 0 var(--spacing-4);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  font-weight: 600;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-
-.btn-ghost:hover {
-  background: var(--bg-hover);
-  border-color: var(--primary);
-  color: var(--primary-text);
-}
-
-.btn-ghost:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* Notifications */
@@ -670,8 +578,10 @@ const resetSecurityForm = () => {
 
 .toggle input {
   opacity: 0;
-  width: 0;
-  height: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .toggle-slider {
@@ -699,7 +609,7 @@ const resetSecurityForm = () => {
 }
 
 .toggle input:checked + .toggle-slider {
-  background: var(--gradient-primary);
+  background: var(--color-primary-solid);
 }
 
 .toggle input:checked + .toggle-slider:before {
@@ -707,7 +617,8 @@ const resetSecurityForm = () => {
 }
 
 .toggle input:focus + .toggle-slider {
-  box-shadow: 0 0 0 2px var(--primary-light);
+  outline: 2px solid var(--border-focus);
+  outline-offset: 3px;
 }
 
 /* Success Toast */
@@ -715,8 +626,8 @@ const resetSecurityForm = () => {
   position: fixed;
   top: var(--spacing-6);
   right: var(--spacing-6);
-  background: var(--gradient-success);
-  color: white;
+  background: var(--status-active-bg);
+  color: var(--status-active-text);
   padding: var(--spacing-3) var(--spacing-5);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -747,8 +658,6 @@ const resetSecurityForm = () => {
   opacity: 0;
 }
 @media (max-width: 767px) {
-  .settings-tabs { overflow-x: auto; }
-  .tab-button { flex: none; min-height: 44px; white-space: nowrap; }
   .profile-layout { flex-direction: column; }
   .avatar-section { align-items: flex-start; }
   .form-row { grid-template-columns: minmax(0, 1fr); }

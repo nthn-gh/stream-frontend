@@ -8,28 +8,33 @@
       @patientAdded="handlePatientAdded"
     />
 
-    <PageHeader
-      :title="therapistName ? `Good ${timeOfDay}, ${therapistName}` : `Good ${timeOfDay}`"
-      subtitle="Here's what's happening with your patients today."
-    >
+    <PageHeader title="Dashboard">
       <template #actions>
-        <AppButton variant="primary" @click="showAddPatientModal = true">+ Add Patient</AppButton>
+        <AppButton variant="secondary" @click="$router.push('/assign-exercise')">
+          <AppIcon :icon="ClipboardCheck" size="sm" /> Assign Exercise
+        </AppButton>
+        <AppButton @click="showAddPatientModal = true">
+          <AppIcon :icon="UserPlus" size="sm" /> Add Patient
+        </AppButton>
       </template>
     </PageHeader>
 
     <!-- Stat Cards -->
-    <div class="stats-grid">
+    <div class="stats-grid" aria-label="Caseload summary" role="group">
       <StatCard
+        summary
         :value="String(stats.totalPatients)"
-        label="Total Patients"
+        label="Total patients"
+        icon-bg="var(--primary-light)"
         to="/patients"
         link-text="View patient list"
       >
         <template #icon><AppIcon :icon="Users" /></template>
       </StatCard>
       <StatCard
+        summary
         :value="String(stats.sessionsToday)"
-        label="Sessions Today"
+        label="Sessions today"
         to="/patients"
         link-text="View patients"
         icon-bg="var(--status-active-bg)"
@@ -38,266 +43,114 @@
         <template #icon><AppIcon :icon="Activity" /></template>
       </StatCard>
       <StatCard
+        summary
         :value="String(stats.pendingReviews)"
-        label="Pending Reviews"
+        label="Needs attention"
         :to="{ path: '/patients', query: { status: 'needs_attention' } }"
         link-text="Review patients"
-        icon-bg="var(--status-warning-bg)"
-        icon-color="var(--status-warning-text)"
+        :icon-bg="stats.pendingReviews ? 'var(--status-warning-bg)' : 'var(--bg-input)'"
+        :icon-color="stats.pendingReviews ? 'var(--status-warning-text)' : 'var(--text-muted)'"
       >
         <template #icon><AppIcon :icon="ClipboardCheck" /></template>
       </StatCard>
       <StatCard
+        summary
         :value="String(unreadCount)"
-        label="Unread Alerts"
+        label="Unread alerts"
         to="/alerts"
         link-text="View alerts"
-        icon-bg="var(--status-danger-bg)"
-        icon-color="var(--status-danger-text)"
+        :icon-bg="unreadCount ? 'var(--status-danger-bg)' : 'var(--bg-input)'"
+        :icon-color="unreadCount ? 'var(--status-danger-text)' : 'var(--text-muted)'"
       >
         <template #icon><AppIcon :icon="Bell" /></template>
       </StatCard>
     </div>
 
-    <!-- Main Content -->
     <div class="dashboard-body">
-      <!-- Patients Table (left, 2/3 width) -->
-      <div class="dashboard-main">
-        <AppCard class="dash-card">
-          <div class="table-header">
-            <h2 class="h4">Active Patients</h2>
-            <div class="table-controls">
-              <input
-                v-model="searchQuery"
-                type="search"
-                class="table-search"
-                placeholder="Search patients..."
-                @input="filterPatients"
-              />
-              <select v-model="statusFilter" class="sl-select sl-select-sm" @change="filterPatients">
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="needs_attention">Needs Attention</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
+      <PatientDirectory
+        compact
+        :patients="patients"
+        :loading="isLoading"
+        :failed="!!patientStore.error"
+      />
+      <aside class="activity" aria-label="Caseload activity">
+        <section>
+          <div class="section-heading">
+            <h2>Recent alerts</h2>
+            <RouterLink to="/alerts">View all</RouterLink>
           </div>
-          <div class="sl-table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>PATIENT</th>
-                  <th>CONDITION</th>
-                  <th>LAST SESSION</th>
-                  <th>STATUS</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="isLoading">
-                  <td
-                    colspan="6"
-                    style="text-align: center; padding: var(--spacing-8); color: var(--text-muted)"
-                  >
-                    Loading patients...
-                  </td>
-                </tr>
-                <tr v-else-if="paginatedPatients.length === 0">
-                  <td
-                    colspan="6"
-                    style="text-align: center; padding: var(--spacing-8); color: var(--text-muted)"
-                  >
-                    No patients found
-                  </td>
-                </tr>
-                <tr
-                  v-else
-                  v-for="patient in paginatedPatients"
-                  :key="patient.id"
-                  @click="viewPatient(patient.id)"
-                >
-                  <td>
-                    <div class="patient-cell">
-                      <div v-if="patient.avatar_url" class="patient-avatar-img">
-                        <img :src="patient.avatar_url" :alt="patient.name" />
-                      </div>
-                      <div v-else class="patient-avatar">{{ getInitials(patient.name) }}</div>
-                      <div>
-                        <div class="patient-name">{{ patient.name }}</div>
-                        <div class="patient-email">{{ patient.email }}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{{ patient.condition }}</td>
-                  <td style="color: var(--text-muted)">{{ formatDate(patient.last_session) }}</td>
-                  <td>
-                    <AppBadge :variant="getStatusVariant(patient.status)">{{
-                      formatStatus(patient.status)
-                    }}</AppBadge>
-                  </td>
-                  <td>
-                    <AppButton variant="secondary" class="btn-ghost" @click.stop="viewPatient(patient.id)">View</AppButton>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <p v-if="alertStore.isLoading" role="status">Loading alerts…</p>
+          <p v-else-if="alertStore.error" role="alert">Unable to load alerts.</p>
+          <p v-else-if="!recentAlerts.length">No unresolved alerts.</p>
+          <div
+            v-for="alert in recentAlerts"
+            :key="alert.id"
+            class="alert-row"
+            :style="{ borderLeftColor: alert.color }"
+          >
+            <strong>{{ alert.patient }}</strong> · {{ alert.time }}
+            <p>{{ alert.text }}</p>
           </div>
-          <div v-if="totalPages > 1" class="table-footer">
-            <span class="caption" style="color: var(--text-secondary)">
-              Showing {{ (currentPage - 1) * perPage + 1 }} to
-              {{ Math.min(currentPage * perPage, filteredPatients.length) }} of
-              {{ filteredPatients.length }} patients
-            </span>
-            <div class="pagination">
-              <AppButton variant="secondary" class="btn-ghost" :disabled="currentPage === 1" @click="currentPage--">
-                Previous
-              </AppButton>
-              <AppButton
-                variant="secondary"
-                class="btn-ghost"
-                :disabled="currentPage >= totalPages"
-                @click="currentPage++"
-              >
-                Next
-              </AppButton>
-            </div>
-          </div>
-        </AppCard>
-      </div>
-
-      <!-- Right Panel (1/3 width) -->
-      <div class="dashboard-aside">
-        <!-- Quick Actions -->
-        <AppCard class="dash-card">
-          <h3 class="h4" style="margin-bottom: var(--spacing-3)">Quick Actions</h3>
-          <div class="quick-actions">
-            <AppButton variant="primary" class="quick-action-btn" @click="showAddPatientModal = true">
-              <AppIcon :icon="UserPlus" /> Add New Patient
-            </AppButton>
-            <AppButton variant="secondary" class="quick-action-btn" @click="$router.push('/assign-exercise')">
-              <AppIcon :icon="ClipboardCheck" /> Assign Exercise
-            </AppButton>
-            <AppButton variant="secondary" class="quick-action-btn" @click="$router.push('/reports')">
-              <AppIcon :icon="FileText" /> Generate Report
-            </AppButton>
-            <AppButton variant="secondary" class="quick-action-btn" @click="$router.push('/alerts')">
-              <AppIcon :icon="Bell" /> View Alerts
-            </AppButton>
-          </div>
-        </AppCard>
-
-        <!-- Recent Alerts -->
-        <AppCard class="dash-card">
-          <div class="card-row-header">
-            <h3 class="h4">Recent Alerts</h3>
-            <RouterLink to="/alerts" class="text-link">View All</RouterLink>
-          </div>
-          <div class="alert-list">
-            <div
-              v-if="recentAlerts.length === 0"
-              style="
-                text-align: center;
-                padding: var(--spacing-4);
-                color: var(--text-muted);
-                font-size: var(--font-size-sm);
-              "
-            >
-              No recent alerts
-            </div>
-            <div
-              v-else
-              v-for="alert in recentAlerts"
-              :key="alert.id"
-              class="alert-row"
-              :style="{ borderLeftColor: alert.color }"
-            >
-              <div class="alert-text">{{ alert.text }}</div>
-              <div class="alert-sub">{{ alert.patient }} · {{ alert.time }}</div>
-            </div>
-          </div>
-        </AppCard>
-
-        <!-- Today's Sessions -->
-        <AppCard class="dash-card">
-          <h3 class="h4" style="margin-bottom: var(--spacing-3)">Today's Sessions</h3>
-          <div class="session-list">
-            <div
-              v-if="todaySessions.length === 0"
-              style="
-                text-align: center;
-                padding: var(--spacing-4);
-                color: var(--text-muted);
-                font-size: var(--font-size-sm);
-              "
-            >
-              No sessions scheduled
-            </div>
-            <div v-else v-for="session in todaySessions" :key="session.id" class="session-row">
-              <div class="session-avatar">{{ session.initials }}</div>
-              <div class="session-info">
-                <div class="session-name">{{ session.name }}</div>
-                <div class="session-time">{{ session.time }}</div>
-              </div>
-              <span class="session-dot" :class="{ 'dot--active': session.active }"></span>
-            </div>
-          </div>
-        </AppCard>
-
-        <!-- The "Patient Adherence Overview" card was removed: adherence has no target to be measured against
-             (plans store no frequency) and the stored values are stale. See composables/patientStats.ts. -->
-      </div>
+        </section>
+        <section>
+          <h2>Sessions today</h2>
+          <p v-if="isLoading" role="status">Loading sessions…</p>
+          <p v-else-if="patientStore.error">Unable to load session details.</p>
+          <p v-else-if="!todaySessions.length">No sessions recorded today.</p>
+          <RouterLink
+            v-for="session in todaySessions"
+            :key="session.id"
+            class="session-row"
+            :to="'/patients/' + session.id"
+          >
+            <span>{{ session.name }}</span>
+            <AppIcon :icon="ChevronRight" size="sm" />
+          </RouterLink>
+        </section>
+        <RouterLink class="reports" to="/reports">
+          <AppIcon :icon="FileText" size="sm" /> Generate report
+          <AppIcon :icon="ChevronRight" size="sm" />
+        </RouterLink>
+      </aside>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { localDayKey } from '@/composables/sessionRules'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { usePatientStore } from '@/stores/patientStore'
 import { useAlertStore } from '@/stores/alertStore'
 import { useMessageStore } from '@/stores/messageStore'
 import { storeToRefs } from 'pinia'
-import AppCard from '@/components/shared/AppCard.vue'
-import AppBadge from '@/components/shared/AppBadge.vue'
+import PatientDirectory from '@/components/shared/PatientDirectory.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import StatCard from '@/components/shared/StatCard.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
-import { Activity, Bell, ClipboardCheck, FileText, UserPlus, Users } from 'lucide-vue-next'
+import {
+  Activity,
+  Bell,
+  ChevronRight,
+  ClipboardCheck,
+  FileText,
+  UserPlus,
+  Users,
+} from 'lucide-vue-next'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AddPatientModal from '@/components/modals/AddPatientModal.vue'
 
-const router = useRouter()
 const authStore = useAuthStore()
 const patientStore = usePatientStore()
 const alertStore = useAlertStore()
 const messageStore = useMessageStore()
 
-const { therapistProfile } = storeToRefs(authStore)
 const { patients, isLoading } = storeToRefs(patientStore)
 const { alerts, unreadCount } = storeToRefs(alertStore)
 
 const sessionsTodayCount = ref(0)
 const showAddPatientModal = ref(false)
-const searchQuery = ref('')
-const statusFilter = ref('all')
-const currentPage = ref(1)
-const perPage = 8
-
-const timeOfDay = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'morning'
-  if (hour < 18) return 'afternoon'
-  return 'evening'
-})
-
-const therapistName = computed(() => {
-  const fullName = therapistProfile.value?.name
-  if (!fullName) return ''
-  const parts = fullName.split(' ')
-  return parts.length > 1 ? parts[parts.length - 1] : parts[0]
-})
 
 const stats = computed(() => {
   const totalPatients = patients.value.length
@@ -320,65 +173,20 @@ const recentAlerts = computed(() => {
       patient: alert.patient?.name || 'Unknown',
       time: formatTimestamp(alert.created_at),
       color:
-        alert.priority === 'high' ? 'var(--error)' : alert.priority === 'medium' ? 'var(--warning)' : 'var(--info)',
+        alert.priority === 'high'
+          ? 'var(--error)'
+          : alert.priority === 'moderate'
+            ? 'var(--warning)'
+            : 'var(--info)',
     }))
 })
 
 const todaySessions = computed(() => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = localDayKey(new Date())
   return patients.value
-    .filter((p) => p.last_session && new Date(p.last_session).toISOString().split('T')[0] === today)
+    .filter((p) => p.last_session && localDayKey(new Date(p.last_session)) === today)
     .slice(0, 4)
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      initials: getInitials(p.name),
-      time: 'Completed a session today',
-      active: true,
-    }))
 })
-
-const filteredPatients = computed(() => {
-  let result = patients.value
-
-  if (statusFilter.value !== 'all') {
-    result = result.filter((p) => p.status === statusFilter.value)
-  }
-
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(
-      (p) => p.name.toLowerCase().includes(query) || p.email.toLowerCase().includes(query),
-    )
-  }
-
-  return result
-})
-
-const totalPages = computed(() => Math.ceil(filteredPatients.value.length / perPage))
-
-const paginatedPatients = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return filteredPatients.value.slice(start, start + perPage)
-})
-
-const filterPatients = () => {
-  currentPage.value = 1
-}
-
-const getInitials = (name: string) => {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
-
-const formatDate = (date?: string | null) => {
-  if (!date) return 'No sessions'
-  return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
 
 const formatTimestamp = (timestamp: string | null) => {
   if (!timestamp) return ''
@@ -392,23 +200,6 @@ const formatTimestamp = (timestamp: string | null) => {
   if (diffHours < 24) return `${diffHours}h ago`
   if (diffDays < 7) return `${diffDays}d ago`
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-const formatStatus = (status: string | null) => {
-  return (status ?? 'unknown')
-    .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ')
-}
-
-const getStatusVariant = (status: string | null): 'success' | 'warning' | 'error' | 'info' | 'neutral' => {
-  if (status === 'active') return 'success'
-  if (status === 'needs_attention') return 'warning'
-  return 'neutral'
-}
-
-const viewPatient = (id: string) => {
-  router.push(`/patients/${id}`)
 }
 
 const handlePatientAdded = async () => {
@@ -443,326 +234,121 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* AppCard's own template hardcodes bg-white/border-slate-200/shadow-md
-   (Tailwind utilities, no dark-mode handling at all -- unlike the
-   var(--bg-card) etc. system every other surface in this file uses).
-   Overriding just those three properties keeps AppCard's own padding/
-   radius/hover behavior intact while correcting the one real
-   functional regression (cards staying white in dark mode); scoped
-   attribute selector specificity beats the plain utility classes. */
-.dash-card {
-  background: var(--bg-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-card);
-}
-
 .dashboard {
-  display: flex;
-  flex-direction: column;
-  /* published so PageHeader can subtract the flex gap from its 32px bottom margin */
-  --page-gap: var(--spacing-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --page-gap: var(--spacing-5);
   gap: var(--page-gap);
+}
+.stats-grid,
+.activity {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-lg);
 }
 .stats-grid {
   display: grid;
-  /* 4 across only when each card has room for the label, "View patient list" and a
-     3-digit value on one line each (about 236px, reached at a 1320px viewport);
-     otherwise 2 x 2, never 3 + 1 with an empty cell. StatCard has min-width 200px. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-6);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-@media (min-width: 1320px) {
-  .stats-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.stats-grid > * + * {
+  border-left: 1px solid var(--border);
 }
 .dashboard-body {
   display: grid;
-  grid-template-columns: 1fr 280px;
-  gap: var(--spacing-6);
   align-items: start;
+  gap: var(--spacing-5);
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 24%, 330px);
 }
-/* Below ~1180px the 1fr column is narrower than the patients table, which then ran
-   under the Quick Actions card. Stack instead; the table sits in .sl-table-scroll so a wide
-   table scrolls inside its card rather than widening the page. */
-@media (max-width: 1179px) {
-  .dashboard-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.dashboard-main {
+.activity {
   min-width: 0;
-}
-.dashboard-aside {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-6);
-}
-
-/* Table */
-.table-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--spacing-3);
-  margin-bottom: var(--spacing-4);
-}
-.table-controls {
-  display: flex;
-  gap: var(--spacing-2);
-}
-.table-search {
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 0 var(--spacing-3);
-  font: inherit;
   font-size: var(--font-size-sm);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  outline: none;
+  overflow-wrap: anywhere;
 }
-.table-search {
-  width: 180px;
+.activity section {
+  padding: var(--spacing-5);
 }
-.table-search:focus {
-  border-color: var(--border-focus);
-}
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 640px;
-}
-@media (max-width: 767px) {
-  .stats-grid { grid-template-columns: minmax(0, 1fr); }
-  .table-controls { flex-wrap: wrap; width: 100%; }
-  .table-search { flex: 1; min-width: 0; }
-}
-.data-table th {
-  text-align: left;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  padding: var(--spacing-2) var(--spacing-4);
-  background: var(--bg-hover);
-  border-bottom: 1px solid var(--border);
-}
-.data-table td {
-  padding: var(--spacing-3) var(--spacing-4);
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-.data-table tbody tr {
-  transition: background 0.12s;
-  cursor: pointer;
-}
-.data-table tbody tr:hover {
-  background: var(--bg-table-row-hover);
-}
-.data-table tbody tr:last-child td {
-  border-bottom: none;
-}
-.patient-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-3);
-}
-.patient-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-solid);
-  color: white;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.patient-avatar-img {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.patient-avatar-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.patient-name {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.patient-email {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-.table-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: var(--spacing-4);
-  margin-top: var(--spacing-4);
+.activity section + section,
+.reports {
   border-top: 1px solid var(--border);
 }
-.pagination {
-  display: flex;
-  gap: var(--spacing-2);
-}
-
-/* Buttons */
-/* .btn-primary removed: the header "+ Add Patient" button now renders
-   via AppButton's own native primary variant (already token-driven,
-   see AppButton.vue), so this hand-rolled rule had no remaining
-   consumer. .btn-ghost is kept: AppButton has no variant matching
-   that bespoke look, so it still applies its full original styling
-   on top of <AppButton variant="secondary"> via the class passthrough
-   below. .quick-action-btn only sets layout (width, height, alignment);
-   the variant (primary / secondary) supplies the colours. */
-.btn-ghost {
-  background: none;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  height: 32px;
-  padding: 0 var(--spacing-4);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  color: var(--primary-text);
+h2 {
+  font-size: var(--font-size-lg);
   font-weight: 600;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
 }
-.btn-ghost:hover {
-  background: var(--primary-light);
-  border-color: var(--primary);
-}
-.btn-ghost:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Quick Actions */
-.quick-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
-.quick-action-btn {
-  width: 100%;
-  min-height: 44px;
-  justify-content: flex-start;
-  gap: var(--spacing-2);
-  padding: 0 var(--spacing-4);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  text-align: left;
-}
-
-/* Alerts */
-.card-row-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--spacing-3);
-}
-.text-link {
-  font-size: var(--font-size-sm);
-  color: var(--text-link);
-  font-weight: 500;
-  text-decoration: none;
-}
-@media (max-width: 1180px) {
-  .text-link { display: inline-flex; align-items: center; min-height: 44px; }
-}
-.text-link:hover {
-  text-decoration: underline;
-}
-.alert-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
-.alert-row {
-  border-left: 3px solid;
-  padding: var(--spacing-2) var(--spacing-3);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: var(--bg-hover);
-}
-.alert-text {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-.alert-sub {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  margin-top: var(--spacing-1);
-}
-
-/* Sessions */
-.session-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
+.section-heading,
+.reports,
 .session-row {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-2) 0;
-}
-.session-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-solid);
-  color: white;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.session-name {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.session-time {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-.session-info {
-  flex: 1;
-}
-.session-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border);
-}
-.dot--active {
-  background: var(--success);
-}
-
-/* Adherence Stats */
-.adherence-stats {
-  display: flex;
-  flex-direction: column;
   gap: var(--spacing-2);
 }
-.adherence-stat-row {
+.section-heading,
+.session-row {
+  justify-content: space-between;
+}
+.activity a {
+  color: var(--primary-text);
+  font-weight: 600;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  min-height: 44px;
+}
+.activity a:hover {
+  text-decoration: underline;
+}
+.section-heading a {
+  margin-block: -8px;
+}
+.activity p {
+  color: var(--text-secondary);
+  margin-top: var(--spacing-2);
+}
+.alert-row {
+  margin-top: var(--spacing-4);
+  padding-left: var(--spacing-3);
+  border-left: 3px solid;
+}
+.reports {
+  padding: var(--spacing-3) var(--spacing-5);
+}
+.reports :last-child {
+  margin-left: auto;
+}
+@media (max-width: 1280px) {
+  .dashboard-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .activity section + section {
+    border: none;
+    border-left: 1px solid var(--border);
+  }
+  .reports {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats-grid > :nth-child(3) {
+    border-left: none;
+  }
+  .stats-grid > :nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+@media (max-width: 600px) {
+  .activity {
+    display: block;
+  }
+  .activity section + section {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
 }
 </style>

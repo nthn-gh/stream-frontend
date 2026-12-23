@@ -13,21 +13,21 @@
       <!-- Therapist pages: hidden from admins (no therapist profile, so they would be empty) and from
            therapists who are not verified and active (the router sends those to Account status). -->
       <template v-if="showTherapistNav">
-        <div class="nav-section-label">MAIN MENU</div>
+        <div class="nav-section-label">Patient care</div>
         <router-link to="/dashboard" class="nav-item" active-class="nav-item--active">
           <AppIcon :icon="LayoutDashboard" />
           <span>Dashboard</span>
         </router-link>
-        <router-link to="/patients" class="nav-item" active-class="nav-item--active">
+        <router-link to="/patients" class="nav-item" :class="{ 'nav-item--active': $route.name === 'patient-profile' }" active-class="nav-item--active">
           <AppIcon :icon="Users" />
           <span>Patients</span>
         </router-link>
 
-        <div class="nav-section-label" style="margin-top: var(--spacing-4)">MANAGEMENT</div>
         <router-link to="/assign-exercise" class="nav-item" active-class="nav-item--active">
           <AppIcon :icon="ClipboardCheck" />
           <span>Assign Exercise</span>
         </router-link>
+        <div class="nav-section-label nav-group">Activity</div>
         <router-link to="/alerts" class="nav-item" active-class="nav-item--active">
           <AppIcon :icon="Bell" />
           <span>Alerts</span>
@@ -60,7 +60,7 @@
         </router-link>
       </template>
 
-      <div class="nav-section-label" style="margin-top: var(--spacing-4)">SETTINGS</div>
+      <div class="nav-divider" />
       <router-link to="/settings" class="nav-item" active-class="nav-item--active">
         <AppIcon :icon="Settings" />
         <span>Settings</span>
@@ -170,7 +170,7 @@ const handleLogout = async () => {
   display: flex;
   flex-direction: column;
   z-index: 200;
-  box-shadow: var(--shadow-sidebar);
+  height: 100dvh;
 }
 .sidebar-logo {
   display: flex;
@@ -188,7 +188,7 @@ const handleLogout = async () => {
   flex-shrink: 0;
 }
 .logo-text {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--text-primary);
@@ -199,7 +199,7 @@ const handleLogout = async () => {
   padding: var(--spacing-4) var(--spacing-3);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 .nav-section-label {
   font-size: 12px;
@@ -213,7 +213,7 @@ const handleLogout = async () => {
   display: flex;
   align-items: center;
   gap: var(--spacing-3);
-  height: 44px;
+  min-height: 46px;
   padding: 0 var(--spacing-3);
   border-radius: var(--radius-md);
   text-decoration: none;
@@ -228,12 +228,24 @@ const handleLogout = async () => {
   color: var(--primary-text);
 }
 .nav-item--active {
-  background: var(--color-primary-solid);
-  color: white !important;
+  background: var(--primary-light);
+  color: var(--primary-text);
+  font-weight: 700;
 }
+.nav-item--active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 24px;
+  width: 3px;
+  background: var(--teal);
+  border-radius: var(--radius-xs);
+}
+.nav-group { margin-top: var(--spacing-4); }
+.nav-divider { border-top: 1px solid var(--border); margin: var(--spacing-4) var(--spacing-3); }
 .nav-badge {
   margin-left: auto;
-  background: #EF4444;
+  background: var(--color-destructive);
   color: white;
   font-size: 12px;
   font-weight: 600;
@@ -248,8 +260,8 @@ const handleLogout = async () => {
 .sidebar-user {
   display: flex;
   align-items: center;
-  gap: var(--spacing-3);
-  padding: var(--spacing-4) var(--spacing-4);
+  gap: var(--spacing-2);
+  padding: var(--spacing-4);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -267,6 +279,7 @@ const handleLogout = async () => {
   flex-shrink: 0;
 }
 .user-name {
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
@@ -304,7 +317,7 @@ const handleLogout = async () => {
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
-  .sidebar--open { visibility: visible; transform: translateX(0); }
+  .sidebar--open { box-shadow: var(--shadow-sidebar); visibility: visible; transform: translateX(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }

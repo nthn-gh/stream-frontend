@@ -9,7 +9,7 @@
       >
         <div
           ref="panelEl"
-          class="app-modal__panel rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col"
+          class="app-modal__panel rounded-lg shadow-xl w-full max-h-[90vh] flex flex-col"
           :class="size === 'sm' ? 'max-w-lg' : 'max-w-2xl'"
           role="dialog"
           aria-modal="true"

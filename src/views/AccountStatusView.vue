@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader title="Account status" subtitle="Why patient data is not available on this account" />
+    <PageHeader title="Account status" />
 
     <section class="status-card" :aria-labelledby="headingId">
       <div class="status-icon" :class="`status-icon--${state.tone}`" aria-hidden="true">
@@ -12,8 +12,7 @@
         <h2 :id="headingId" class="t-h3 status-title">{{ state.title }}</h2>
         <p class="t-body status-text">{{ state.body }}</p>
         <p class="t-body status-text">
-          Until an administrator changes this, patients, sessions, exercise plans and messages are not
-          shown on this account. You can still open Settings, for example to change your password.
+          Patient records, exercise plans and messages are unavailable. You can still change your password in Settings.
         </p>
 
         <div class="status-actions">

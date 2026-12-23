@@ -39,24 +39,19 @@ defineEmits<{
 }>()
 
 const buttonClasses = computed(() => {
-  const base = 'app-button inline-flex items-center justify-center font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-60'
+  const base = 'app-button inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60'
 
   const variants = {
-    primary: 'app-button--primary text-white active:scale-[0.98] shadow-sm',
+    primary: 'app-button--primary text-white shadow-sm',
     secondary: 'app-button--secondary border',
     destructive: 'app-button--destructive text-white shadow-sm',
     icon: 'bg-transparent hover:bg-slate-100 text-slate-700'
   }
 
-  // Radius is a flat 12px (rounded-lg, i.e. spec --radius-lg) across every
-  // button size per the locked spec (design/stream-portal.html .btn's
-  // border-radius: var(--radius-lg) = 12px, unconditioned on size). Spec
-  // tokens are canonical now (stream-locked.css), so rounded-lg resolves to
-  // 12px; rounded-xl would be 16px.
   const sizes = {
-    small: props.variant === 'icon' ? 'w-9 h-9 rounded-lg' : 'h-9 px-4 text-sm rounded-lg',
-    medium: props.variant === 'icon' ? 'w-10 h-10 rounded-lg' : 'h-11 px-6 text-base rounded-lg',
-    large: props.variant === 'icon' ? 'w-12 h-12 rounded-lg' : 'h-13 px-8 text-lg rounded-lg'
+    small: props.variant === 'icon' ? 'w-9 h-9 rounded-md' : 'h-9 px-4 text-sm rounded-md',
+    medium: props.variant === 'icon' ? 'w-10 h-10 rounded-md' : 'h-11 px-4 text-sm rounded-md',
+    large: props.variant === 'icon' ? 'w-12 h-12 rounded-md' : 'h-13 px-8 text-lg rounded-md'
   }
 
   return `${base} ${variants[props.variant]} ${sizes[props.size]}`
@@ -81,7 +76,7 @@ const buttonClasses = computed(() => {
    tokens (stream-locked.css), not Tailwind's bg-error -- that utility only
    existed in the old tailwind.config.ts, which Tailwind v4 never loaded. */
 .app-button--destructive {
-  background: var(--color-error);
+  background: var(--color-destructive);
 }
 .app-button--destructive:hover:not(:disabled) {
   background: var(--color-error-hover);
@@ -101,7 +96,7 @@ const buttonClasses = computed(() => {
   background: var(--bg-hover);
   border-color: var(--text-muted);
 }
-.app-button:focus {
+.app-button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--primary);
 }

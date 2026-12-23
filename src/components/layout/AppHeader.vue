@@ -4,6 +4,7 @@
       aria-controls="app-sidebar" :aria-expanded="drawerOpen" @click="$emit('toggle-drawer')">
       <AppIcon :icon="Menu" size="lg" />
     </button>
+    <span class="mobile-brand">STREAM</span>
     <div class="header-center">
       <!-- Patient search and alerts are therapist tools: admins and therapists who are not yet
            verified and active have no patient pages to send them to. -->
@@ -37,7 +38,6 @@
         <AppIcon :icon="Bell" size="lg" />
         <span v-if="unreadCount > 0" class="notification-dot"></span>
       </button>
-      <div class="header-avatar">{{ initials }}</div>
     </div>
   </header>
 </template>
@@ -66,7 +66,7 @@ async function openMobileSearch() {
 }
 const authStore = useAuthStore()
 const alertStore = useAlertStore()
-const { therapistProfile, user, isAdmin, therapistAccess } = storeToRefs(authStore)
+const { isAdmin, therapistAccess } = storeToRefs(authStore)
 const showTherapistTools = computed(() => !isAdmin.value && therapistAccess.value === 'active')
 const { unreadCount } = storeToRefs(alertStore)
 
@@ -88,16 +88,6 @@ const currentTime = computed(() =>
     minute: '2-digit',
   }),
 )
-
-const initials = computed(() => {
-  const displayName = therapistProfile.value?.name || user.value?.full_name || 'Therapist'
-  const parts = displayName.split(' ')
-  return parts
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-})
 
 const handleSearch = () => {
   if (searchQuery.value.trim()) {
@@ -131,9 +121,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-6);
-  padding: 0 var(--padding-page);
+  padding: 0 calc(var(--padding-page) + max(0px, (100% - var(--sidebar-width) - var(--portal-width)) / 2));
   z-index: 100;
-  backdrop-filter: blur(8px);
 }
 .menu-btn,
 .mobile-search-btn { display: none !important; }
@@ -148,10 +137,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
-  background: var(--primary-light);
+  background: var(--bg-input);
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  height: 38px;
+  border-radius: var(--radius-md);
+  height: 40px;
   padding: 0 var(--spacing-4);
 }
 .search-bar input {
@@ -172,7 +161,6 @@ onBeforeUnmount(() => {
 @media (max-width: 767px) {
   .app-header { padding: 0 var(--spacing-4); gap: var(--spacing-2); }
   .header-center { flex: 0; }
-  .header-clock { display: none; }
   .mobile-search-btn { display: flex !important; }
   .search-bar { display: none; }
   .search-bar--open {
@@ -212,9 +200,8 @@ onBeforeUnmount(() => {
 }
 .header-clock {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
+  align-items: center;
+  gap: var(--spacing-3);
   white-space: nowrap;
 }
 
@@ -224,7 +211,8 @@ onBeforeUnmount(() => {
 }
 
 .header-time {
-  font-size: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -256,17 +244,19 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   border: 2px solid var(--bg-header);
 }
-.header-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-solid);
-  color: white;
-  font-size: 12px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+.mobile-brand { display: none; }
+.search-bar:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+@media (max-width: 767px) {
+  .mobile-brand {
+    display: block;
+    font-weight: 700;
+    letter-spacing: .1em;
+    margin-right: auto;
+  }
+  .header-right { margin-left: 0; }
+  .header-clock { display: none; }
 }
 </style>

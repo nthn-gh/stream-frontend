@@ -1,89 +1,104 @@
 <template>
   <div class="page">
-    <PageHeader
-      title="Reports"
-      subtitle="Generate and export clinical reports for patients, clinics, or funders."
-    />
-
-    <div class="sl-grid sl-cols-4" style="margin-bottom: var(--spacing-6)">
-      <StatCard label="Total patients" :value="String(patients.length)" icon-bg="var(--accent-blue-soft)" icon-color="var(--color-primary)">
-        <template #icon><AppIcon :icon="Users" /></template>
-      </StatCard>
-      <!-- "Sessions this month" (it summed an all-time column) and "Avg. adherence rate" (no target to measure
-           against) are hidden: the stored statistics are stale. See composables/patientStats.ts. -->
-      <StatCard label="Active patients" :value="String(activePatients)" icon-bg="var(--accent-purple-bg)" icon-color="var(--accent-purple)">
-        <template #icon><AppIcon :icon="CheckSquare" /></template>
-      </StatCard>
-    </div>
-
-    <div class="sl-card" style="display: flex; gap: var(--spacing-4); flex-wrap: wrap; align-items: flex-end">
-      <div class="sl-field" style="width: 200px">
-        <label for="rp-range">Date range</label>
-        <select id="rp-range" v-model="rangeKey" class="sl-select">
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
-          <option value="quarter">This quarter</option>
-        </select>
-      </div>
-      <div class="sl-field" style="width: 220px">
-        <label for="rp-patient">Patient</label>
-        <select id="rp-patient" v-model="selectedPatientId" class="sl-select">
-          <option :value="null">Select a patient…</option>
-          <option v-for="patient in patients" :key="patient.id" :value="patient.id">{{ patient.name }}</option>
-        </select>
-      </div>
-      <AppButton :disabled="!selectedPatientId || isGenerating" :loading="isGenerating" @click="applyFilters">
-        Apply filters
-      </AppButton>
-    </div>
-
-    <p v-if="reportError" class="t-body-sm" style="color: var(--color-error-text); margin-top: var(--spacing-3)">{{ reportError }}</p>
-    <p v-else-if="!selectedPatientId" class="t-body-sm text-secondary" style="margin-top: var(--spacing-3)">
-      Select a patient and apply filters to enable the reports below.
-    </p>
-
-    <div class="sl-grid sl-cols-2" style="margin-top: var(--spacing-6)">
-      <button
-        v-for="type in availableReportTypes"
-        :key="type.key"
-        type="button"
-        class="sl-card report-card"
-        :disabled="!reportData || isGenerating"
-        @click="downloadReport()"
+    <PageHeader title="Reports">
+      <template #subtitle
+        >{{ patients.length }} {{ patients.length === 1 ? 'patient' : 'patients' }} ·
+        {{ activePatients }} active</template
       >
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3)">
-          <div style="display: flex; align-items: center; gap: 12px">
-            <div class="report-card__icon" :style="{ background: type.iconBg }">
-              <AppIcon :icon="type.icon" :style="{ color: type.iconColor }" />
-            </div>
-            <h2 class="t-h4">{{ type.title }}</h2>
-          </div>
-          <span class="sl-btn-icon" aria-hidden="true"><AppIcon :icon="Download" /></span>
-        </div>
-        <p class="t-body-sm text-secondary" style="margin-top: var(--spacing-3); text-align: left">{{ type.description }}</p>
-      </button>
-    </div>
+    </PageHeader>
 
-    <div v-if="reportData" id="report-detail" class="sl-card" style="margin-top: var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-6)">
+    <p v-if="patientStore.error" class="report-error" role="alert">
+      Unable to load patients. Refresh the page to try again.
+    </p>
+    <section v-else class="sl-card" aria-labelledby="progress-title">
+      <h2 id="progress-title" class="t-h4">Patient progress</h2>
+      <p class="report-copy">
+        Review completed sessions, average score and range of motion before exporting a PDF.
+      </p>
+      <form class="report-filters" @submit.prevent="applyFilters">
+        <div class="sl-field">
+          <label for="rp-patient">Patient</label>
+          <select
+            id="rp-patient"
+            v-model="selectedPatientId"
+            class="sl-select"
+            :disabled="isGenerating"
+          >
+            <option :value="null">Select a patient…</option>
+            <option v-for="patient in patients" :key="patient.id" :value="patient.id">
+              {{ patient.name }}
+            </option>
+          </select>
+        </div>
+        <div class="sl-field">
+          <label for="rp-range">Date range</label>
+          <select id="rp-range" v-model="rangeKey" class="sl-select" :disabled="isGenerating">
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="quarter">This quarter</option>
+          </select>
+        </div>
+        <AppButton
+          type="submit"
+          :disabled="!selectedPatientId || isGenerating"
+          :loading="isGenerating"
+        >
+          Generate report
+        </AppButton>
+        <AppButton
+          v-if="reportData"
+          variant="secondary"
+          :disabled="isGenerating"
+          @click="downloadReport"
+        >
+          <AppIcon :icon="Download" size="sm" /> Download PDF
+        </AppButton>
+      </form>
+      <p v-if="reportError" role="alert" class="report-error">{{ reportError }}</p>
+    </section>
+
+    <div v-if="reportData" id="report-detail" class="sl-card">
       <div>
-        <h2 class="t-h4" style="margin-bottom: var(--spacing-4)">{{ reportData.patient.name }} — report summary</h2>
-        <div class="sl-grid sl-cols-4">
-          <div><div class="t-label text-secondary">Completed sessions</div><div class="t-body-md">{{ reportData.metrics.total_sessions }}</div></div>
-          <div><div class="t-label text-secondary">Avg. score</div><div class="t-body-md">{{ percentText(reportData.metrics.avg_score) }}</div></div>
-          <div><div class="t-label text-secondary">ROM change</div><div class="t-body-md">{{ romChangeText }}</div></div>
+        <h2 class="t-h4">{{ reportData.patient.name }}</h2>
+        <p class="report-copy">
+          {{ reportStore.config.start_date }} – {{ reportStore.config.end_date }}
+        </p>
+        <div class="sl-grid sl-cols-3">
+          <div>
+            <div class="t-label text-secondary">Completed sessions</div>
+            <div class="t-body-md">{{ reportData.metrics.total_sessions }}</div>
+          </div>
+          <div>
+            <div class="t-label text-secondary">Avg. score</div>
+            <div class="t-body-md">{{ percentText(reportData.metrics.avg_score) }}</div>
+          </div>
+          <div>
+            <div class="t-label text-secondary">ROM change</div>
+            <div class="t-body-md">{{ romChangeText }}</div>
+          </div>
         </div>
       </div>
 
       <div v-if="romChartData.labels.length">
-        <h3 class="t-label text-secondary" style="margin-bottom: var(--spacing-3)">Range of motion over time</h3>
+        <h3 class="t-label text-secondary" style="margin-bottom: var(--spacing-3)">
+          Range of motion over time
+        </h3>
         <div style="height: 220px">
           <Line :data="romChartData" :options="chartOptions" />
         </div>
       </div>
 
       <div v-if="reportData.exercise_breakdown.length">
-        <h3 class="t-label text-secondary" style="margin-bottom: var(--spacing-3)">Exercise breakdown</h3>
-        <AppTable :columns="[{ key: 'exercise', label: 'Exercise' }, { key: 'sessions', label: 'Sessions' }, { key: 'score', label: 'Avg. score' }]">
+        <h3 class="t-label text-secondary" style="margin-bottom: var(--spacing-3)">
+          Exercise breakdown
+        </h3>
+        <AppTable
+          :columns="[
+            { key: 'exercise', label: 'Exercise' },
+            { key: 'sessions', label: 'Sessions' },
+            { key: 'score', label: 'Avg. score' },
+          ]"
+        >
           <tr v-for="row in reportData.exercise_breakdown" :key="row.exercise_name">
             <td class="t-body-md">{{ row.exercise_name }}</td>
             <td>{{ row.sessions_count }}</td>
@@ -107,15 +122,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js'
-import {
-  Users,
-  Calendar,
-  TrendingUp,
-  CheckSquare,
-  Download,
-  Award,
-  Clipboard,
-} from 'lucide-vue-next'
+import { Download } from 'lucide-vue-next'
 import { usePatientStore } from '@/stores/patientStore'
 import { useReportStore } from '@/stores/reportStore'
 import { storeToRefs } from 'pinia'
@@ -125,7 +132,6 @@ import { localDayKey } from '@/composables/sessionRules'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import AppTable from '@/components/shared/AppTable.vue'
-import StatCard from '@/components/shared/StatCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend)
@@ -133,52 +139,18 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 const patientStore = usePatientStore()
 const reportStore = useReportStore()
 const { patients } = storeToRefs(patientStore)
-const { data: reportData, isGenerating, error: reportError } = storeToRefs(reportStore)
+const { data, isGenerating, error: reportError } = storeToRefs(reportStore)
 
 const selectedPatientId = ref<string | null>(null)
 const rangeKey = ref<'30' | '90' | 'quarter'>('30')
 
-// Every card downloads the same PDF (the summary below), so only the card whose description matches that PDF
-// is offered. The others stay defined here, switched off, until their own report exists.
-const reportTypes = [
-  {
-    key: 'progress',
-    available: true,
-    title: 'Monthly progress summary',
-    description: 'Completed sessions, average score, and ROM change for the selected patient over the chosen date range.',
-    icon: TrendingUp,
-    iconBg: 'var(--accent-blue-soft)',
-    iconColor: 'var(--color-primary)',
-  },
-  {
-    key: 'sessions',
-    available: false,
-    title: 'Sessions report',
-    description: 'Completed sessions per week for the selected patient.',
-    icon: CheckSquare,
-    iconBg: 'var(--accent-teal-bg)',
-    iconColor: 'var(--color-teal)',
-  },
-  {
-    key: 'completion-log',
-    available: false,
-    title: 'Exercise completion log',
-    description: 'Full session-by-session log with sets, reps, and accuracy for audit or insurance.',
-    icon: Clipboard,
-    iconBg: 'var(--accent-purple-bg)',
-    iconColor: 'var(--accent-purple)',
-  },
-  {
-    key: 'outcomes',
-    available: false,
-    title: 'Clinical outcomes report',
-    description: 'ROM, strength, and balance score trends for referring physicians.',
-    icon: Award,
-    iconBg: 'var(--accent-orange-bg)',
-    iconColor: 'var(--accent-orange)',
-  },
-] as const
-const availableReportTypes = reportTypes.filter((type) => type.available)
+// Only a successful generation in this view may enable a download.
+const generatedRange = ref<string | null>(null)
+const reportData = computed(() =>
+  generatedRange.value === rangeKey.value && selectedPatientId.value === data.value?.patient.id
+    ? data.value
+    : null,
+)
 
 const activePatients = computed(() => patients.value.filter((p) => p.status === 'active').length)
 
@@ -193,7 +165,8 @@ function dateRange() {
 }
 
 async function applyFilters() {
-  if (!selectedPatientId.value) return
+  if (!selectedPatientId.value || isGenerating.value) return
+  generatedRange.value = null
   const { start, end } = dateRange()
   reportStore.updateConfig({
     type: 'progress',
@@ -201,13 +174,11 @@ async function applyFilters() {
     start_date: start,
     end_date: end,
   })
-  await reportStore.generateReport()
+  const result = await reportStore.generateReport()
+  if (result.success) generatedRange.value = rangeKey.value
 }
 
 async function downloadReport() {
-  if (!reportData.value) {
-    await applyFilters()
-  }
   if (!reportData.value) return
   await reportStore.exportPDF('report-detail')
 }
@@ -256,29 +227,52 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.report-card {
-  text-align: left;
-  cursor: pointer;
-  border: 1px solid var(--color-slate-200);
-  font-family: inherit;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+.report-copy {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 4px 0 20px;
 }
-.report-card:hover:not(:disabled) {
-  border-color: var(--color-slate-300);
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
+.report-filters {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr) auto auto;
+  gap: var(--spacing-4);
 }
-.report-card:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.report-filters select {
+  height: 44px;
+  padding-block: 0;
 }
-.report-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.report-filters > * {
+  min-width: 0;
+}
+.report-error {
+  margin-top: var(--spacing-4);
+  color: var(--status-danger-text);
+}
+#report-detail {
+  display: grid;
+  gap: var(--spacing-6);
+  margin-top: var(--spacing-5);
+}
+#report-detail > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#report-detail .text-secondary,
+.report-filters label {
+  color: var(--text-secondary);
+}
+@media (max-width: 940px) {
+  .report-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .report-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sl-card {
+    padding: var(--spacing-4);
+  }
 }
 </style>

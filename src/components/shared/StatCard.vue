@@ -3,7 +3,7 @@
     :is="to ? RouterLink : 'div'"
     v-bind="to ? { to, 'aria-label': ariaLabel } : {}"
     class="stat-card"
-    :class="{ 'stat-card--link': to }"
+    :class="{ 'stat-card--link': to, 'stat-card--summary': summary }"
   >
     <div
       class="stat-icon"
@@ -14,7 +14,7 @@
     </div>
     <div class="stat-body">
       <div class="stat-label">{{ label }}</div>
-      <span v-if="to" class="stat-link">{{ linkText }}</span>
+      <span v-if="to && !summary" class="stat-link">{{ linkText }}</span>
       <div v-if="trend" class="stat-trend" :class="trend.positive ? 'trend--up' : 'trend--down'">
         {{ trend.text }}
       </div>
@@ -34,6 +34,7 @@ interface Trend {
 }
 
 const props = defineProps({
+  summary: Boolean,
   value: {
     type: String,
     required: true
@@ -177,5 +178,41 @@ const ariaLabel = computed(() => `${props.label}: ${props.value}, ${props.linkTe
   .stat-icon {
     display: none;
   }
+}
+/* Linked metrics form one strip on the dashboard. Standalone metrics stay independent. */
+.stat-card--summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: var(--spacing-5);
+  min-width: 0;
+  border-width: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: none;
+}
+.stat-card--summary:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.stat-card--summary:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.stat-card--summary:hover { background: var(--bg-hover); }
+.stat-card--summary .stat-icon {
+  display: flex;
+  grid-area: 1 / 2;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+.stat-card--summary .stat-icon :deep(svg) { width: 17px; height: 17px; }
+.stat-card--summary .stat-value {
+  grid-area: 2 / 1 / 3 / -1;
+  font-size: 32px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .stat-card--summary { padding: var(--spacing-3) var(--spacing-4); }
+  .stat-card--summary .stat-value { font-size: 26px; }
+}
+@container stat-card (max-width: 162px) {
+  .stat-card--summary .stat-icon { display: none; }
 }
 </style>

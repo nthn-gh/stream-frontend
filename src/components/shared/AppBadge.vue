@@ -14,7 +14,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const badgeClasses = computed(() => {
-  const base = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold'
+  const base = 'inline-flex items-center px-2 py-1 rounded-sm text-xs font-semibold'
 
   const variants = {
     success: 'app-badge--success',

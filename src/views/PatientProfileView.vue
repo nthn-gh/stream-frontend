@@ -2,7 +2,6 @@
   <div class="page">
     <PageHeader
       :title="patient?.name || 'Patient Profile'"
-      subtitle="View real plans, sessions, progress, and clinical notes from Supabase."
       back-to="/patients"
     >
       <template #actions>
@@ -11,23 +10,22 @@
       </template>
     </PageHeader>
 
-    <AppCard v-if="isLoading" class="state-card dash-card">
+    <AppCard v-if="isLoading" class="state-card">
       <p class="state-text">Loading patient details...</p>
     </AppCard>
 
-    <AppCard v-else-if="loadError" class="state-card dash-card">
+    <AppCard v-else-if="loadError" class="state-card">
       <p class="state-title">Unable to load this patient</p>
       <p class="state-text">{{ loadError }}</p>
       <AppButton variant="secondary" @click="loadPatientDetail">Retry</AppButton>
     </AppCard>
 
     <template v-else-if="patient">
-      <AppCard class="dash-card">
+      <AppCard>
         <div class="profile-header">
           <div class="profile-avatar">{{ getInitials(patient.name) }}</div>
 
           <div class="profile-copy">
-            <h2 class="h2">{{ patient.name }}</h2>
             <p class="profile-meta">{{ patient.email }}</p>
             <div class="badge-row">
               <AppBadge :variant="patient.status === 'active' ? 'success' : patient.status === 'needs_attention' ? 'warning' : 'neutral'">
@@ -52,14 +50,14 @@
         </div>
       </AppCard>
 
-      <div class="tabs">
-        <button v-for="tab in tabs" :key="tab.id" class="tab-button" :class="{ 'tab-button--active': activeTab === tab.id }" @click="activeTab = tab.id">
+      <div class="portal-tabs">
+        <button v-for="tab in tabs" :key="tab.id" :aria-pressed="activeTab === tab.id" @click="activeTab = tab.id">
           {{ tab.label }}
         </button>
       </div>
 
       <div v-if="activeTab === 'overview'" class="overview-grid">
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4">Patient Snapshot</h3>
           <div class="detail-grid">
             <div class="detail-item">
@@ -96,7 +94,7 @@
           </div>
         </AppCard>
 
-        <AppCard class="dash-card">
+        <AppCard>
           <div class="card-header">
             <div>
               <h3 class="h4">ROM Progress</h3>
@@ -109,7 +107,7 @@
           <div v-else class="empty-card">No range of motion recorded yet.</div>
         </AppCard>
 
-        <AppCard class="dash-card">
+        <AppCard>
           <div class="card-header">
             <div>
               <h3 class="h4">Recent Session Scores</h3>
@@ -122,7 +120,7 @@
           <div v-else class="empty-card">No completed sessions with a score yet.</div>
         </AppCard>
 
-        <AppCard class="dash-card">
+        <AppCard>
           <h3 class="h4">Active Plan Exercises</h3>
           <div v-if="activePlanExercises.length" class="list-stack">
             <article v-for="exercise in activePlanExercises" :key="exercise.planExerciseId" class="list-card">
@@ -146,7 +144,7 @@
         </AppCard>
       </div>
 
-      <AppCard v-if="activeTab === 'sessions'" class="dash-card">
+      <AppCard v-if="activeTab === 'sessions'">
         <p v-if="replayListError" class="status-message status-message--error" role="alert">
           {{ replayListError }} <AppButton variant="secondary" @click="loadReplayIds">{{ replayListError === REPLAY_CONTENT.videoListFailed ? REPLAY_CONTENT.retryVideoList : REPLAY_CONTENT.retryList }}</AppButton>
         </p>
@@ -154,19 +152,13 @@
         <ProgressMeasureNote />
       </AppCard>
 
-      <AppCard v-if="activeTab === 'progress'" class="dash-card">
+      <AppCard v-if="activeTab === 'progress'">
         <PatientProgressCharts :rows="historyRows" />
         <ProgressMeasureNote />
       </AppCard>
 
-      <AppCard v-if="activeTab === 'notes'" class="dash-card">
-        <div class="card-header">
-          <div>
-            <h3 class="h4">Clinical Notes</h3>
-            <p class="card-copy">Therapist-authored entries saved to `session_notes`.</p>
-          </div>
-          <AppButton variant="primary" @click="openNoteModal">Add Clinical Note</AppButton>
-        </div>
+      <AppCard v-if="activeTab === 'notes'">
+        <h3 class="h4">Clinical Notes</h3>
 
         <div v-if="patientNotes.length" class="list-stack">
           <article v-for="note in patientNotes" :key="note.id" class="list-card">
@@ -174,7 +166,7 @@
               <div>
                 <h4 class="list-title">{{ (note as { therapist?: { name?: string } | null }).therapist?.name || 'Therapist' }}</h4>
                 <p class="list-meta">{{ formatDateTime(note.created_at) }}</p>
-                <p v-if="note.session_id" class="list-meta">Linked session: {{ note.session_id }}</p>
+                <p v-if="note.session_id" class="list-meta">Linked session · {{ sessionLabel(note.session_id) }}</p>
               </div>
             </div>
             <p class="list-copy">{{ note.note }}</p>
@@ -183,14 +175,8 @@
         <div v-else class="empty-card">No clinical notes have been added yet.</div>
       </AppCard>
 
-      <AppCard v-if="activeTab === 'plans'" class="dash-card">
-        <div class="card-header">
-          <div>
-            <h3 class="h4">Exercise Plans</h3>
-            <p class="card-copy">Real plan metadata with ROM-aware plan exercise configuration.</p>
-          </div>
-          <AppButton v-if="managedPatient" variant="primary" @click="isAssignmentOpen = true">Assign exercise</AppButton>
-        </div>
+      <AppCard v-if="activeTab === 'plans'">
+        <h3 class="h4">Exercise Plans</h3>
 
         <div v-if="exercisePlans.length" class="list-stack">
           <article v-for="plan in exercisePlans" :key="plan.id" class="list-card">
@@ -269,7 +255,6 @@
       title="Add Clinical Note"
       :closable="!isSavingNote"
     >
-      <p class="card-copy">Save a therapist note directly to `session_notes`.</p>
       <div class="form-group">
         <label class="form-label" for="note-session">Link to session (optional)</label>
         <select id="note-session" v-model="noteForm.sessionId" class="sl-select">
@@ -627,6 +612,12 @@ function formatShortDate(value?: string | null) {
   })
 }
 
+function sessionLabel(id: string) {
+  const session = completedSessions.value.find(item => item.id === id)
+  if (!session) return id
+  return [formatDateTime(sessionDate(session)), session.exercise?.name].filter(Boolean).join(' · ')
+}
+
 function formatDateTime(value?: string | null) {
   if (!value) {
     return 'N/A'
@@ -763,8 +754,8 @@ async function saveNote() {
     }
 
     closeNoteModal()
-  } catch (error: any) {
-    noteError.value = error.message || 'Unable to save note.'
+  } catch (error) {
+    noteError.value = (error instanceof Error && error.message) || 'Unable to save note.'
   } finally {
     isSavingNote.value = false
   }
@@ -791,8 +782,8 @@ async function loadPatientDetail() {
       throw new Error(patientStore.error || exerciseStore.error || 'Unable to load patient details.')
     }
     await loadReplayIds()
-  } catch (error: any) {
-    loadError.value = error.message || 'Unable to load patient details.'
+  } catch (error) {
+    loadError.value = (error instanceof Error && error.message) || 'Unable to load patient details.'
   } finally {
     isLoading.value = false
   }
@@ -805,14 +796,6 @@ onMounted(async () => {
 
 <style scoped>
 .media-checks { display: flex; flex-wrap: wrap; gap: var(--spacing-1); margin-bottom: var(--spacing-3); }
-/* AppCard/AppModal hardcode bg-white/border-slate-200/text-slate-900
-   with no dark-mode handling (same gap fixed in DashboardView.vue's
-   .dash-card and AdminView.vue's .dash-modal). */
-.dash-card {
-  background: var(--bg-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-card);
-}
 .dash-modal :deep(.bg-white) {
   background: var(--bg-card);
 }
@@ -826,8 +809,7 @@ onMounted(async () => {
 .page {
   display: flex;
   flex-direction: column;
-  /* published so PageHeader can subtract the flex gap from its 32px bottom margin */
-  --page-gap: var(--spacing-6);
+  --page-gap: var(--spacing-5);
   gap: var(--page-gap);
 }
 
@@ -838,6 +820,8 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
 }
+
+.profile-meta, .detail-value { overflow-wrap: anywhere; }
 
 .profile-meta,
 .card-copy,
@@ -871,15 +855,15 @@ onMounted(async () => {
 }
 
 .profile-avatar {
-  width: 88px;
-  height: 88px;
-  border-radius: 24px;
-  background: var(--color-primary-solid);
-  color: white;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--font-size-3xl);
+  font-size: var(--font-size-lg);
   font-weight: 700;
 }
 
@@ -922,31 +906,6 @@ onMounted(async () => {
   font-weight: 700;
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.tab-button {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tab-button--active {
-  border-color: var(--primary);
-  background: var(--primary-light);
-  color: var(--primary-text);
-}
-
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -964,9 +923,9 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--spacing-4) var(--spacing-4);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  min-width: 0;
+  padding-block: var(--spacing-3);
+  border-top: 1px solid var(--border);
 }
 
 .detail-label {
@@ -1020,7 +979,7 @@ onMounted(async () => {
 .plan-row,
 .log-row {
   padding: var(--spacing-4);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--bg-card);
 }
@@ -1082,10 +1041,8 @@ onMounted(async () => {
 
 .empty-card {
   margin-top: var(--spacing-4);
-  padding: var(--spacing-4);
-  border: 1px dashed var(--border);
-  border-radius: 16px;
-  text-align: center;
+  padding: var(--spacing-4) 0;
+  border-top: 1px solid var(--border);
 }
 
 .form-group {
@@ -1153,25 +1110,19 @@ onMounted(async () => {
 
 @media (max-width: 1080px) {
   .overview-grid,
-  .profile-header,
   .stats-grid,
-  .detail-grid,
   .log-row,
   .metrics-row {
     grid-template-columns: 1fr;
   }
 
-  .profile-header {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .profile-header { grid-template-columns: auto minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   .profile-copy,.profile-meta,.overview-grid,.detail-grid { min-width: 0; }
-  .profile-meta,.detail-value { overflow-wrap: anywhere; }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; }
-  .tab-button { flex: none; }
+
+  .detail-grid { grid-template-columns: 1fr; }
+  .card-header, .list-card-head { flex-wrap: wrap; }
   .session-header,.plan-row { flex-wrap: wrap; }
 }
 </style>

@@ -20,16 +20,25 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const cardClasses = computed(() => {
-  const base = 'bg-white border border-slate-200 rounded-2xl transition-all duration-200'
-  const hover = props.hoverable ? 'hover:border-slate-300 hover:shadow-lg hover:-translate-y-0.5' : ''
+  const base = 'app-card border rounded-lg transition-colors'
+  const hover = props.hoverable ? 'hover:border-slate-300' : ''
   const click = props.clickable ? 'cursor-pointer' : ''
   
   const paddings = {
     small: 'p-4',
-    medium: 'p-6',
+    medium: 'p-4 md:p-5',
     large: 'p-8'
   }
   
-  return `${base} ${paddings[props.padding]} ${hover} ${click} shadow-md`
+  return `${base} ${paddings[props.padding]} ${hover} ${click}`
 })
 </script>
+
+<style scoped>
+.app-card {
+  min-width: 0;
+  border-color: var(--border);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+}
+</style>

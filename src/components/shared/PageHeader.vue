@@ -32,14 +32,6 @@ import type { RouteLocationRaw } from 'vue-router'
 import { ArrowLeft } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 
-/**
- * The single source of a page's title (the app header no longer renders one).
- * Layout per design/stream-portal.html `.page-header`.
- *
- * Spacing: the bottom margin is the spec's 32px, minus the parent's flex `gap`
- * when the page is a flex column that publishes it as `--page-gap` (so the
- * header-to-content distance is 32px whether or not the page uses a flex gap).
- */
 defineProps<{
   /** Page title; used unless the #title slot is provided. */
   title: string
@@ -56,7 +48,7 @@ defineProps<{
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--spacing-4);
-  margin-bottom: calc(var(--spacing-8) - var(--page-gap, 0px));
+  margin-bottom: max(0px, calc(var(--spacing-6) - var(--page-gap, 0px)));
 }
 .page-header__main {
   display: flex;
@@ -68,20 +60,35 @@ defineProps<{
   flex: none;
   width: 44px;
   height: 44px;
-  /* optical alignment with the first line of the 36px/47px title */
-  margin-top: var(--spacing-1);
+  background: var(--bg-card);
+  color: var(--text-secondary);
 }
 .page-header__text {
   min-width: 0;
 }
 .page-header__subtitle {
-  margin-top: 6px;
+  margin-top: 4px;
+  font-size: var(--font-size-sm);
   color: var(--text-secondary);
 }
 .page-header__actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--spacing-3);
+  gap: var(--spacing-2);
+  max-width: 100%;
+}
+.page-header h1 {
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .page-header__actions { width: 100%; }
+  .page-header__actions :deep(.app-button) {
+    flex: 1 1 auto;
+    padding-inline: var(--spacing-3);
+  }
 }
 </style>

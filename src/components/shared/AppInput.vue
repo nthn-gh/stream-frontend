@@ -4,6 +4,9 @@
     <div class="input-shell" :class="{ 'input-shell--error': Boolean(error), 'input-shell--disabled': disabled }">
       <input
         :id="inputId"
+        :autocomplete="autocomplete"
+        :aria-invalid="Boolean(error)"
+        :aria-describedby="error ? inputId + '-error' : undefined"
         :value="modelValue"
         :type="type"
         :placeholder="placeholder"
@@ -17,7 +20,7 @@
         <slot name="iconRight" />
       </div>
     </div>
-    <p v-if="error" class="input-error">{{ error }}</p>
+    <p v-if="error" :id="inputId + '-error'" role="alert" class="input-error">{{ error }}</p>
   </div>
 </template>
 
@@ -26,6 +29,7 @@ interface Props {
   modelValue: string
   type?: string
   label?: string
+  autocomplete?: string
   placeholder?: string
   disabled?: boolean
   error?: string
@@ -69,9 +73,9 @@ function handleInput(event: Event) {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 52px;
+  min-height: 46px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--bg-input);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -95,7 +99,8 @@ function handleInput(event: Event) {
 
 .input-control {
   width: 100%;
-  min-height: 52px;
+  min-width: 0;
+  min-height: 46px;
   border: none;
   outline: none;
   background: transparent;
