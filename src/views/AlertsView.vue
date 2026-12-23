@@ -178,9 +178,18 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
   color: var(--text-primary);
 }
 
-[data-priority="high"] { --priority-ink: var(--status-danger-text); }
-[data-priority="moderate"] { --priority-ink: var(--status-warning-text); }
-[data-priority="low"] { --priority-ink: var(--status-info-text); }
+[data-priority="high"] {
+  --priority-ink: var(--status-danger-text);
+  --priority-accent: var(--error);
+}
+[data-priority="moderate"] {
+  --priority-ink: var(--status-warning-text);
+  --priority-accent: var(--warning);
+}
+[data-priority="low"] {
+  --priority-ink: var(--status-info-text);
+  --priority-accent: var(--info);
+}
 
 .toolbar, .show-resolved, .filters button,
 .priority, .priority-label, .identity, .actions, .patient-link, .resolved, .error {
@@ -230,7 +239,8 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
 .alert-list {
   list-style: none;
   margin: 0;
-  padding: 0 24px;
+  padding: 0;
+  overflow: clip;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -241,10 +251,13 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
   grid-template-columns: 112px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--spacing-5);
-  padding-block: 24px;
+  padding: 22px 24px;
   overflow-wrap: anywhere;
 }
 .alert-item + .alert-item { border-top: 1px solid var(--border); }
+.alert-item[data-priority="high"]:not(.is-resolved) {
+  background-color: color-mix(in srgb, var(--error) 6%, var(--bg-card));
+}
 .priority {
   align-items: flex-start;
   flex-direction: column;
@@ -252,10 +265,19 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
 }
 .priority-label {
   gap: 6px;
-  min-height: 24px;
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--priority-accent, var(--text-muted)) 36%, transparent);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--priority-accent, var(--text-muted)) 7%, var(--bg-card));
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--priority-ink, var(--text-secondary));
+}
+[data-priority="high"]:not(.is-resolved) .priority-label {
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--error) 55%, transparent);
+  background-color: color-mix(in srgb, var(--error) 15%, var(--bg-card));
 }
 time, .category { font-size: var(--font-size-sm); color: var(--text-muted); }
 .identity { flex-wrap: wrap; gap: 4px 12px; }
@@ -278,7 +300,11 @@ h2 { font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; }
   border-radius: 10px;
 }
 .actions .app-button { min-height: 44px; height: auto; padding-block: 8px; }
-.is-resolved .priority-label { color: var(--text-muted); }
+.is-resolved .priority-label {
+  color: var(--text-muted);
+  background-color: transparent;
+  border-color: var(--border);
+}
 .resolved { color: var(--status-active-text); font-weight: 600; font-size: var(--font-size-sm); }
 .empty {
   display: grid;
@@ -309,8 +335,7 @@ h2 { font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; }
   .show-resolved { justify-content: flex-end; padding-inline: 8px; }
 }
 @container alerts (max-width: 580px) {
-  .alert-list { padding-inline: 16px; }
-  .alert-item { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 20px; }
+  .alert-item { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 20px 16px; }
   .priority { flex-direction: row; align-items: center; justify-content: space-between; }
   .identity { flex-direction: column; align-items: flex-start; }
   .category { padding: 0; border: 0; }

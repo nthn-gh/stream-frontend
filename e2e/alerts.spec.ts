@@ -23,7 +23,7 @@ async function alertsPage(browser: Browser, dark = false) {
   return { page, rows, patient, list, filters }
 }
 
-test('priority colors stay on the labels while filters and counts follow alert priority', async ({ browser }) => {
+test('priority badges distinguish alerts and only unresolved high alerts highlight the row', async ({ browser }) => {
   const { page, patient, list, filters } = await alertsPage(browser)
   await page.goto('/#/alerts')
   const items = list.getByRole('listitem')
@@ -34,7 +34,10 @@ test('priority colors stay on the labels while filters and counts follow alert p
     const button = filters.getByRole('button', { name: priority + ' 1' })
     const label = item.getByText(priority, { exact: true })
     await expect(label.locator('svg')).toBeVisible()
-    accents.push(await label.evaluate((el) => getComputedStyle(el).color))
+    await expect(label).toHaveCSS('border-top-style', 'solid')
+    accents.push(await label.evaluate((el) => getComputedStyle(el).borderTopColor))
+    const highlighted = await item.evaluate((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)')
+    expect(highlighted).toBe(priority === 'High')
     expect(await item.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none')
     await button.click()
     await expect(button).toHaveCSS('box-shadow', 'none')
@@ -48,6 +51,8 @@ test('priority colors stay on the labels while filters and counts follow alert p
   await expect(filters.getByRole('button', { name: 'High 2' })).toHaveAttribute('aria-pressed', 'true')
   await expect(items).toHaveCount(2)
   await expect(items.last().getByText('Resolved', { exact: true })).toBeVisible()
+  await expect(items.last()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(items.last().getByText('High', { exact: true })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(items.last().getByRole('button', { name: 'Mark resolved' })).toHaveCount(0)
   await expect(page.getByText('3 unresolved alerts across your caseload.')).toBeVisible()
   await list.getByRole('link', { name: 'View patient' }).click()
