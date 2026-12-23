@@ -23,7 +23,7 @@ async function alertsPage(browser: Browser, dark = false) {
   return { page, rows, patient, list, filters }
 }
 
-test('priority drives each accent, filter, count and resolved state independently of alert type', async ({ browser }) => {
+test('priority colors stay on the labels while filters and counts follow alert priority', async ({ browser }) => {
   const { page, patient, list, filters } = await alertsPage(browser)
   await page.goto('/#/alerts')
   const items = list.getByRole('listitem')
@@ -31,12 +31,13 @@ test('priority drives each accent, filter, count and resolved state independentl
   const accents = []
   for (const [index, priority] of ['High', 'Moderate', 'Low'].entries()) {
     const item = items.nth(index)
-    await expect(item.getByText(priority, { exact: true })).toBeVisible()
     const button = filters.getByRole('button', { name: priority + ' 1' })
-    const accent = await item.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
-    expect(accent).toBe(await button.locator('.dot').evaluate((el) => getComputedStyle(el).backgroundColor))
-    accents.push(accent)
+    const label = item.getByText(priority, { exact: true })
+    await expect(label.locator('svg')).toBeVisible()
+    accents.push(await label.evaluate((el) => getComputedStyle(el).color))
+    expect(await item.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none')
     await button.click()
+    await expect(button).toHaveCSS('box-shadow', 'none')
     await expect(items).toHaveCount(1)
     await expect(items.first().getByText(priority, { exact: true })).toBeVisible()
     await button.click()

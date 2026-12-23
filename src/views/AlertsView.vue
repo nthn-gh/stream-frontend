@@ -8,20 +8,16 @@
       </template>
     </PageHeader>
 
-    <AppCard class="toolbar">
+    <div class="toolbar">
       <div class="filters" role="group" aria-label="Filter alerts by priority">
         <button
           v-for="filter in filters"
           :key="filter.value"
           type="button"
-          :data-priority="filter.value"
           :aria-pressed="activeFilter === filter.value"
           @click="activeFilter = activeFilter === filter.value ? 'all' : filter.value"
         >
-          <span class="filter-label">
-            <span v-if="filter.value !== 'all'" class="dot" aria-hidden="true"></span>
-            {{ filter.label }}
-          </span>
+          <span>{{ filter.label }}</span>
           <span class="count">{{ filter.count }}</span>
         </button>
       </div>
@@ -29,7 +25,7 @@
         <input v-model="showResolved" type="checkbox" />
         Show resolved
       </label>
-    </AppCard>
+    </div>
 
     <div v-if="error" class="error" role="alert">
       <AppIcon :icon="AlertCircle" />
@@ -37,7 +33,7 @@
       <AppButton v-if="!alerts.length" variant="secondary" @click="loadAlerts">Retry</AppButton>
     </div>
 
-    <div v-if="isLoading && !alerts.length" class="alert-list">
+    <div v-if="isLoading && !alerts.length" class="skeletons">
       <AppSkeleton v-for="n in 3" :key="n" variant="card" height="106px" />
     </div>
 
@@ -50,7 +46,7 @@
         :data-priority="alert.priority"
       >
         <div class="priority">
-          <span class="badge">
+          <span class="priority-label">
             <AppIcon :icon="alert.level.icon" size="sm" />
             {{ alert.level.label }}
           </span>
@@ -182,37 +178,20 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
   color: var(--text-primary);
 }
 
-[data-priority] {
-  --accent: var(--primary);
-  --tint: var(--primary-light);
-  --ink: var(--primary-text);
-}
-[data-priority="high"] {
-  --accent: var(--error);
-  --tint: var(--status-danger-bg);
-  --ink: var(--status-danger-text);
-}
-[data-priority="moderate"] {
-  --accent: var(--warning);
-  --tint: var(--status-warning-bg);
-  --ink: var(--status-warning-text);
-}
-[data-priority="low"] {
-  --accent: var(--info);
-  --tint: var(--status-info-bg);
-  --ink: var(--status-info-text);
-}
+[data-priority="high"] { --priority-ink: var(--status-danger-text); }
+[data-priority="moderate"] { --priority-ink: var(--status-warning-text); }
+[data-priority="low"] { --priority-ink: var(--status-info-text); }
 
-.alerts-page .toolbar, .show-resolved, .filter-label, .filters button,
-.priority, .badge, .identity, .actions, .patient-link, .resolved, .error {
+.toolbar, .show-resolved, .filters button,
+.priority, .priority-label, .identity, .actions, .patient-link, .resolved, .error {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
 }
-.alerts-page .toolbar {
+.toolbar {
   justify-content: space-between;
   gap: var(--spacing-4);
-  padding: 8px 18px 8px 8px;
+  padding: 0 4px 0 0;
   font-size: var(--font-size-sm);
 }
 .filters {
@@ -229,74 +208,54 @@ onBeforeUnmount(() => alertStore.unsubscribeRealtime())
 }
 .filters button:hover, .patient-link:hover { background: var(--bg-hover); }
 .filters button[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--tint);
-  box-shadow: inset 0 -3px var(--ink);
+  color: var(--primary-text);
+  background: var(--primary-light);
+  font-weight: 700;
 }
 .filters button:focus-visible, .patient-link:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: 1px;
 }
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
 .count {
-  border-radius: 7px;
-  padding: 2px 7px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  background: var(--bg-input);
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: var(--text-muted);
 }
-[aria-pressed="true"] .count { background: var(--bg-card); color: var(--ink); }
+[aria-pressed="true"] .count { color: inherit; }
 .show-resolved { min-height: 44px; cursor: pointer; color: var(--text-secondary); }
 .show-resolved input { width: 18px; height: 18px; accent-color: var(--color-primary-solid); }
 
+.skeletons { display: grid; gap: var(--spacing-3); }
 .alert-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--spacing-3);
   list-style: none;
   margin: 0;
-  padding: 0;
-}
-.alert-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 124px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--spacing-5);
-  padding: 20px 22px 20px 24px;
+  padding: 0 24px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
+}
+.alert-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-5);
+  padding-block: 24px;
   overflow-wrap: anywhere;
 }
-.alert-item::before {
-  content: '';
-  position: absolute;
-  inset: 12px auto 12px 0;
-  width: 5px;
-  background: var(--accent);
-  border-radius: 0 5px 5px 0;
-}
+.alert-item + .alert-item { border-top: 1px solid var(--border); }
 .priority {
   align-items: flex-start;
   flex-direction: column;
   gap: 6px;
 }
-.badge {
+.priority-label {
   gap: 6px;
-  padding: 5px 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--tint);
-  border-radius: 8px;
+  min-height: 24px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--priority-ink, var(--text-secondary));
 }
 time, .category { font-size: var(--font-size-sm); color: var(--text-muted); }
 .identity { flex-wrap: wrap; gap: 4px 12px; }
@@ -319,7 +278,7 @@ h2 { font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; }
   border-radius: 10px;
 }
 .actions .app-button { min-height: 44px; height: auto; padding-block: 8px; }
-.is-resolved { box-shadow: none; background: var(--bg-app); }
+.is-resolved .priority-label { color: var(--text-muted); }
 .resolved { color: var(--status-active-text); font-weight: 600; font-size: var(--font-size-sm); }
 .empty {
   display: grid;
@@ -339,30 +298,30 @@ h2 { font-size: var(--font-size-lg); font-weight: 700; line-height: 1.4; }
 .error .app-button { margin-left: auto; }
 
 @container alerts (max-width: 930px) {
-  .alert-item { grid-template-columns: 124px minmax(0, 1fr); align-items: start; row-gap: 12px; }
+  .alert-item { grid-template-columns: 112px minmax(0, 1fr); align-items: start; row-gap: 12px; }
   .actions, .resolved { grid-column: 2; }
   .patient-link { padding-left: 0; }
 }
 @container alerts (max-width: 740px) {
-  .alerts-page .toolbar { flex-direction: column; align-items: stretch; padding: 8px 8px 0; gap: 4px; }
+  .toolbar { flex-direction: column; align-items: stretch; padding: 0; gap: 4px; }
   .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .filters button { padding-inline: 2px; }
   .show-resolved { justify-content: flex-end; padding-inline: 8px; }
 }
 @container alerts (max-width: 580px) {
-  .alert-item { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 16px 16px 20px; }
+  .alert-list { padding-inline: 16px; }
+  .alert-item { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 20px; }
   .priority { flex-direction: row; align-items: center; justify-content: space-between; }
   .identity { flex-direction: column; align-items: flex-start; }
   .category { padding: 0; border: 0; }
-  .actions, .resolved { grid-column: 1; border-top: 1px solid var(--border); padding-top: 12px; }
+  .actions, .resolved { grid-column: 1; padding-top: 4px; }
   .actions { justify-content: space-between; }
   .patient-link, .actions .app-button { padding-inline: 6px; gap: 5px; }
-  .filters button { flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+  .filters button { gap: 5px; overflow-wrap: anywhere; }
   .filters { grid-template-columns: 0.75fr 1fr 1.45fr 0.8fr; }
 }
 @container alerts (max-width: 350px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filters button { flex-direction: row; }
   .actions { flex-direction: column; align-items: stretch; }
 }
 </style>
