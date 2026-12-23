@@ -2,6 +2,7 @@
   <div class="app-input">
     <label v-if="label" :for="inputId" class="input-label">{{ label }}</label>
     <div class="input-shell" :class="{ 'input-shell--error': Boolean(error), 'input-shell--disabled': disabled }">
+      <slot name="iconLeft" />
       <input
         :id="inputId"
         :autocomplete="autocomplete"

@@ -4,9 +4,10 @@
 
     <p v-if="error" class="t-body-sm" style="color: var(--color-error-text); margin-bottom: var(--spacing-4)">{{ error }}</p>
 
-    <div class="sl-card messages-shell">
+    <div class="sl-card messages-shell" :class="{ 'thread-open': activeConversation }">
       <div class="messages-list">
-        <div style="padding: var(--spacing-4)">
+        <div class="conversation-search">
+          <h2>Conversations</h2>
           <div class="input-icon-wrap">
             <AppIcon :icon="Search" size="sm" style="color: var(--text-muted)" />
             <input v-model="search" class="sl-input" style="height: 40px" placeholder="Search patients" aria-label="Search patients" />
@@ -46,6 +47,9 @@
       <div class="messages-thread">
         <template v-if="activeConversation">
           <div class="thread-header">
+            <button type="button" class="back-to-list" aria-label="Back to conversations" @click="closeThread">
+              <AppIcon :icon="ArrowLeft" />
+            </button>
             <AppAvatar :name="activeConversation.patientName" :src="activeConversation.avatarUrl" size="sm" />
             <strong class="t-body-md thread-name" :title="activeConversation.patientName">{{ activeConversation.patientName }}</strong>
           </div>
@@ -80,7 +84,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
-import { Search, Send, MessageSquare } from 'lucide-vue-next'
+import { ArrowLeft, Search, Send, MessageSquare } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { usePatientStore } from '@/stores/patientStore'
 import { useMessageStore, type ConversationSummary } from '@/stores/messageStore'
@@ -98,7 +102,14 @@ const { patients } = storeToRefs(patientStore)
 const { activePatientUserId, activeThread, isLoading, isSending, error } = storeToRefs(messageStore)
 
 const search = ref('')
-const draft = ref('')
+// A draft belongs to its recipient, including when switching threads on mobile.
+const drafts = ref<Record<string, string>>({})
+const draft = computed({
+  get: () => drafts.value[activePatientUserId.value ?? ''] ?? '',
+  set: (value: string) => {
+    if (activePatientUserId.value) drafts.value[activePatientUserId.value] = value
+  },
+})
 const threadScroll = ref<HTMLElement | null>(null)
 const myUserId = computed(() => authStore.user?.id ?? null)
 
@@ -132,17 +143,27 @@ const filteredConversations = computed(() => {
 
 const activeConversation = computed(() => conversations.value.find((c) => c.patientUserId === activePatientUserId.value) ?? null)
 
+function closeThread() {
+  activePatientUserId.value = null
+  nextTick(() => document.querySelector<HTMLInputElement>('.conversation-search input')?.focus())
+}
+
 async function selectConversation(conversation: ConversationSummary) {
   await messageStore.openThread(conversation.patientUserId)
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    await nextTick()
+    document.querySelector<HTMLButtonElement>('.back-to-list')?.focus()
+  }
 }
 
 async function handleSend() {
   if (!activePatientUserId.value || !draft.value.trim()) return
+  const recipient = activePatientUserId.value
   const content = draft.value
   draft.value = ''
-  const result = await messageStore.sendMessage(activePatientUserId.value, content)
+  const result = await messageStore.sendMessage(recipient, content)
   // keep what was typed when the send failed, unless they have already started a new message
-  if (!result.success && !draft.value) draft.value = content
+  if (!result.success && !drafts.value[recipient]) drafts.value[recipient] = content
 }
 
 function formatTime(timestamp?: string | null) {
@@ -299,8 +320,11 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--border);
 }
 @media (max-width: 767px) {
-  .messages-shell { height: max(560px, calc(100dvh - 164px)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .messages-list { max-height: 214px; border-right: none; border-bottom: 1px solid var(--border); }
+  .messages-shell { height: max(340px, calc(100dvh - 158px)); grid-template-columns: minmax(0, 1fr);grid-template-rows:minmax(0,1fr) }
+  .thread-open .messages-list, .messages-shell:not(.thread-open) .messages-thread{display:none}
+  .thread-header .back-to-list{display:grid;place-items:center;width:44px;height:44px;flex:none;cursor:pointer;color:var(--primary-text)}
+  .messages-thread .thread-header{padding:8px;gap:8px}
+  .messages-list { border-right:none }
   .messages-thread { min-height: 0; }
   .thread-composer { padding: var(--spacing-4); }
   .thread-composer .sl-input { min-width: 0; }
@@ -335,4 +359,13 @@ onBeforeUnmount(() => {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.back-to-list{display:none}
+.conversation-search{display:grid;gap:12px;padding:16px;border-bottom:1px solid var(--border)}
+.conversation-search h2{font-weight:650}
+.conversation-search .sl-input{min-height:44px}
+.messages-thread{background:color-mix(in srgb,var(--primary-light) 23%,var(--bg-card))}
+.thread-header,.thread-composer{background:var(--bg-card)}
+.messages-thread .sl-empty-state{color:var(--text-secondary);text-align:center;padding:16px}
+.messages-thread .sl-empty-state svg{color:var(--primary-text)}
 </style>

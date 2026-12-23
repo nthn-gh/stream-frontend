@@ -1,7 +1,14 @@
 <template>
   <section class="directory" aria-labelledby="directory-title">
     <div class="directory-toolbar">
-      <h2 id="directory-title">{{ compact ? 'My patients' : 'Patient List' }}</h2>
+      <div class="list-heading">
+        <h2 id="directory-title">{{ compact ? 'My patients' : 'Patient List' }}</h2>
+        <span v-if="!loading && !failed" class="list-count" aria-live="polite"
+          >{{ filtered.length
+          }}<span v-if="filtered.length !== patients.length"> of {{ patients.length }}</span
+          ><span class="sr-only"> patients</span></span
+        >
+      </div>
       <div class="filters">
         <label class="filter-search">
           <AppIcon :icon="Search" size="sm" />
@@ -9,7 +16,7 @@
             v-model="search"
             type="search"
             aria-label="Filter patient list"
-            placeholder="Search by name or email..."
+            placeholder="Name, email or condition"
           />
         </label>
         <select v-model="status" class="sl-select sl-select-sm" aria-label="Patient status">
@@ -54,6 +61,7 @@
                 :name="patient.name"
                 :src="patient.avatar_url"
                 size="sm"
+                color="var(--primary-light)"
                 aria-hidden="true"
               />
               <div>
@@ -241,11 +249,11 @@ table {
 th,
 td {
   border-top: 1px solid var(--border);
-  padding: 10px 12px;
+  padding: 9px 12px;
 }
 th {
   font-size: 13px;
-  background: var(--bg-input);
+  background: color-mix(in srgb, var(--bg-input) 85%, var(--primary-light));
   font-weight: 600;
 }
 th:first-child,
@@ -280,6 +288,23 @@ tbody tr:focus-within {
 }
 .person {
   gap: var(--spacing-3);
+}
+.list-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.list-count {
+  font-size: 13px;
+  color: var(--primary-text);
+  background: var(--primary-light);
+  border-radius: 18px;
+  padding: 2px 9px;
+  font-weight: 650;
+}
+.person :deep(.sl-avatar) {
+  color: var(--primary-text);
+  font-weight: 700;
 }
 .person strong {
   font-weight: 600;

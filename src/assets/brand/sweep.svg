@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="sweep" viewBox="0 0 1160 562" preserveAspectRatio="none" fill="none">
+<g stroke="#fff" stroke-width="1.6" opacity=".86">
+<path d="M0 42C339 72 375 549 842 402S1093 115 1287 76"/>
+<path d="M-55 78C310 70 402 605 859 455S1102 155 1358 90"/>
+</g>
+<circle cx="842" cy="402" r="5.5" fill="#1aa89b"/>
+<circle cx="859" cy="455" r="5.5" fill="#27a4e0"/>
+</svg>

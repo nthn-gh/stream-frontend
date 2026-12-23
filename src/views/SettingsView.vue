@@ -9,7 +9,7 @@
 
     <PageHeader title="Settings" />
 
-    <!-- Tabs -->
+    <div class="settings-layout" :class="{ 'therapist-settings': !authStore.isAdmin && authStore.therapistAccess === 'active' }">
     <div class="portal-tabs">
       <button
         v-for="tab in tabs"
@@ -17,6 +17,7 @@
         @click="activeTab = tab.key"
         :aria-pressed="activeTab === tab.key"
       >
+        <AppIcon v-if="!authStore.isAdmin && authStore.therapistAccess === 'active'" :icon="tab.icon" size="sm" />
         {{ tab.label }}
       </button>
     </div>
@@ -222,10 +223,13 @@
         </AppCard>
       </div>
     </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Bell, SlidersHorizontal, ShieldCheck, UserRound } from 'lucide-vue-next'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
@@ -245,10 +249,10 @@ const isSaving = ref(false)
 const successMessage = ref('')
 
 const tabs = [
-  { key: 'profile', label: 'Profile' },
-  { key: 'security', label: 'Security' },
-  { key: 'notifications', label: 'Notifications' },
-  { key: 'preferences', label: 'Preferences' },
+  { key: 'profile', label: 'Profile', icon: UserRound },
+  { key: 'security', label: 'Security', icon: ShieldCheck },
+  { key: 'notifications', label: 'Notifications', icon: Bell },
+  { key: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
 ]
 
 // Only the name is editable here. Email is the sign-in identity and license_number is
@@ -665,4 +669,17 @@ const resetSecurityForm = () => {
   .form-actions { flex-wrap: wrap; }
   .form-input { min-width: 0; min-height: 44px; }
 }
+
+.settings-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--page-gap)}
+.therapist-settings .portal-tabs button{display:flex;align-items:center;justify-content:center;gap:10px}
+@media(min-width:960px){
+ .therapist-settings{grid-template-columns:210px minmax(0,1fr);align-items:start}
+ .therapist-settings .portal-tabs{flex-direction:column}
+ .therapist-settings .portal-tabs button{justify-content:flex-start}
+}
+@media(max-width:600px){
+ .therapist-settings .portal-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .therapist-settings .portal-tabs button{gap:5px}
+}
+
 </style>

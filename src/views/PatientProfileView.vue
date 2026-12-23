@@ -21,7 +21,7 @@
     </AppCard>
 
     <template v-else-if="patient">
-      <AppCard>
+      <AppCard class="profile-summary">
         <div class="profile-header">
           <div class="profile-avatar">{{ getInitials(patient.name) }}</div>
 
@@ -1125,4 +1125,12 @@ onMounted(async () => {
   .card-header, .list-card-head { flex-wrap: wrap; }
   .session-header,.plan-row { flex-wrap: wrap; }
 }
+
+.profile-summary{background:linear-gradient(105deg,var(--bg-card) 52%,color-mix(in srgb,var(--bg-card) 40%,var(--primary-light)))}
+.profile-avatar{color:#fff;background:var(--color-primary-solid)}
+.profile-copy .profile-meta{font-size:16px;color:var(--text-primary);font-weight:600}
+.profile-header{gap:16px}
+.overview-grid .h4{font-size:18px}
+@media(max-width:600px){.profile-avatar{width:44px;height:44px}.profile-copy .profile-meta{font-size:14px}}
+
 </style>

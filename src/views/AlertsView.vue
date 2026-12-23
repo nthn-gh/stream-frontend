@@ -6,7 +6,7 @@
       </template>
     </PageHeader>
 
-    <div class="row" style="display: flex; align-items: center; gap: 12px; margin-bottom: var(--spacing-5); flex-wrap: wrap">
+    <div class="alert-tools sl-card" role="group" aria-label="Filter alerts">
       <button
         type="button"
         class="sl-btn sl-btn-sm severity-chip"
@@ -37,7 +37,7 @@
       >
         Low &middot; {{ counts.low }}
       </button>
-      <div style="flex: 1"></div>
+
       <label class="sl-checkbox-row">
         <input v-model="showResolved" type="checkbox" />
         Show resolved
@@ -196,7 +196,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.alert-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;margin-bottom:var(--spacing-4)}
+.alert-tools .sl-checkbox-row{margin-left:auto}
 .severity-chip {
+  min-height:44px;
   cursor: pointer;
   transition: box-shadow 0.15s ease;
 }
@@ -229,7 +232,8 @@ onBeforeUnmount(() => {
 }
 .sl-alert-item { overflow-wrap: anywhere; }
 @media (max-width: 560px) {
-  .severity-chip { flex: 1; padding-inline: 8px; }
+  .alert-tools{padding:10px;gap:6px}
+  .severity-chip { flex: 1 1 auto; padding-inline: 8px; }
   .sl-checkbox-row { width: 100%; min-height: 44px; }
   .sl-alert-item__icon { display: none; }
 }

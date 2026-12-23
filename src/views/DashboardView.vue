@@ -76,7 +76,7 @@
       <aside class="activity" aria-label="Caseload activity">
         <section>
           <div class="section-heading">
-            <h2>Recent alerts</h2>
+            <h2><AppIcon :icon="Bell" size="sm" /> Recent alerts</h2>
             <RouterLink to="/alerts">View all</RouterLink>
           </div>
           <p v-if="alertStore.isLoading" role="status">Loading alerts…</p>
@@ -93,7 +93,7 @@
           </div>
         </section>
         <section>
-          <h2>Sessions today</h2>
+          <h2><AppIcon :icon="Activity" size="sm" /> Sessions today</h2>
           <p v-if="isLoading" role="status">Loading sessions…</p>
           <p v-else-if="patientStore.error">Unable to load session details.</p>
           <p v-else-if="!todaySessions.length">No sessions recorded today.</p>
@@ -240,7 +240,6 @@ onMounted(async () => {
   --page-gap: var(--spacing-5);
   gap: var(--page-gap);
 }
-.stats-grid,
 .activity {
   border: 1px solid var(--border);
   background: var(--bg-card);
@@ -250,14 +249,13 @@ onMounted(async () => {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 20px);
 }
-.stats-grid > * + * {
-  border-left: 1px solid var(--border);
-}
+
 .dashboard-body {
   display: grid;
   align-items: start;
-  gap: var(--spacing-5);
+  gap: var(--spacing-4);
   grid-template-columns: minmax(0, 1fr) clamp(270px, 24%, 330px);
 }
 .activity {
@@ -273,8 +271,11 @@ onMounted(async () => {
   border-top: 1px solid var(--border);
 }
 h2 {
-  font-size: var(--font-size-lg);
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .section-heading,
 .reports,
@@ -310,6 +311,8 @@ h2 {
   border-left: 3px solid;
 }
 .reports {
+  background: color-mix(in srgb, var(--primary-light) 38%, var(--bg-card));
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   padding: var(--spacing-3) var(--spacing-5);
 }
 .reports :last-child {
@@ -334,12 +337,6 @@ h2 {
 @media (max-width: 800px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .stats-grid > :nth-child(3) {
-    border-left: none;
-  }
-  .stats-grid > :nth-child(n + 3) {
-    border-top: 1px solid var(--border);
   }
 }
 @media (max-width: 600px) {

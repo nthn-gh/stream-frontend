@@ -4,14 +4,19 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import AppHeader from './components/layout/AppHeader.vue'
 import AppToast from './components/shared/AppToast.vue'
+import { useAuthStore } from './stores/authStore'
 import { useTheme } from './composables/useTheme'
 
 const route = useRoute()
+const auth = useAuthStore()
+const therapist = computed(() => !auth.isAdmin && auth.therapistAccess === 'active')
+const compact = ref(false)
 const { initTheme } = useTheme()
 const drawerOpen = ref(false)
 const header = ref<InstanceType<typeof AppHeader> | null>(null)
 const sidebar = ref<InstanceType<typeof AppSidebar> | null>(null)
 const mobileLayout = ref(false)
+const collapsed = computed(() => therapist.value && compact.value && !mobileLayout.value)
 let layoutQuery: MediaQueryList | null = null
 
 function syncLayout() {
@@ -19,7 +24,12 @@ function syncLayout() {
   if (!mobileLayout.value) drawerOpen.value = false
 }
 
-watch(() => route.fullPath, () => { drawerOpen.value = false })
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false
+  },
+)
 watch(drawerOpen, async (open, wasOpen) => {
   document.body.style.overflow = open && mobileLayout.value ? 'hidden' : ''
   if (open) {
@@ -55,11 +65,31 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="showLayout" class="app-shell">
-    <div v-if="drawerOpen && mobileLayout" class="drawer-scrim" aria-hidden="true" @click="drawerOpen = false" />
-    <AppSidebar ref="sidebar" :drawer-open="drawerOpen" @close="drawerOpen = false" />
+  <div
+    v-if="showLayout"
+    class="app-shell"
+    :class="{ 'therapist-shell': therapist, 'is-compact': collapsed }"
+  >
+    <div
+      v-if="drawerOpen && mobileLayout"
+      class="drawer-scrim"
+      aria-hidden="true"
+      @click="drawerOpen = false"
+    />
+    <AppSidebar
+      ref="sidebar"
+      :collapsed="collapsed"
+      :drawer-open="drawerOpen"
+      @close="drawerOpen = false"
+    />
     <div class="app-main" :inert="drawerOpen && mobileLayout">
-      <AppHeader ref="header" :drawer-open="drawerOpen" @toggle-drawer="drawerOpen = !drawerOpen" />
+      <AppHeader
+        ref="header"
+        :collapsed="collapsed"
+        @toggle-compact="compact = !compact"
+        :drawer-open="drawerOpen"
+        @toggle-drawer="drawerOpen = !drawerOpen"
+      />
       <main class="app-content">
         <RouterView />
       </main>
@@ -75,6 +105,61 @@ onBeforeUnmount(() => {
   display: flex;
   min-height: 100vh;
   background: var(--bg-app);
+}
+.therapist-shell {
+  --sidebar-width: 254px;
+  --header-height: 72px;
+  --portal-width: 1540px;
+  --padding-page: clamp(20px, 2.1vw, 36px);
+  --shadow-card: 0 2px 5px rgb(14 56 82 / 4%);
+  --radius-lg: 15px;
+}
+.therapist-shell.is-compact {
+  --sidebar-width: 80px;
+}
+.therapist-shell .app-main {
+  background:
+    linear-gradient(to bottom, transparent 0, var(--bg-app) 100%) top / 100% 260px no-repeat,
+    linear-gradient(
+        105deg,
+        color-mix(in srgb, var(--primary) 10%, transparent),
+        color-mix(in srgb, var(--teal) 8%, transparent)
+      )
+      top / 100% 260px no-repeat;
+}
+.therapist-shell .app-content :deep(.app-card) {
+  border-radius: var(--radius-lg);
+}
+.therapist-shell .app-content :deep(.page-header) {
+  align-items: center;
+}
+.therapist-shell .app-content :deep(.page-header__actions .app-button) {
+  border-radius: 11px;
+}
+.therapist-shell .app-content :deep(.portal-tabs) {
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  flex-wrap: wrap;
+}
+.therapist-shell .app-content :deep(.portal-tabs button) {
+  padding: 0 var(--spacing-4);
+  border: 0;
+  border-radius: 10px;
+}
+.therapist-shell .app-content :deep(.portal-tabs button[aria-pressed='true']) {
+  background: var(--primary-light);
+}
+@media (max-width: 767px) {
+  .therapist-shell {
+    --header-height: 64px;
+  }
+  .therapist-shell .app-content :deep(.portal-tabs button) {
+    flex: auto;
+    padding-inline: 8px;
+  }
 }
 .app-main {
   flex: 1;
@@ -92,8 +177,12 @@ onBeforeUnmount(() => {
   min-height: calc(100vh - var(--header-height));
 }
 @media (max-width: 1180px) {
-  .app-main { margin-left: 0; }
-  .app-content { min-width: 0; }
+  .app-main {
+    margin-left: 0;
+  }
+  .app-content {
+    min-width: 0;
+  }
   .drawer-scrim {
     position: fixed;
     inset: 0;
@@ -102,6 +191,8 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 767px) {
-  .app-content { padding: var(--spacing-4); }
+  .app-content {
+    padding: var(--spacing-4);
+  }
 }
 </style>

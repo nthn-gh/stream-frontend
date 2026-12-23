@@ -1,11 +1,26 @@
 <template>
-  <aside id="app-sidebar" ref="sidebar" class="sidebar" :class="{ 'sidebar--open': drawerOpen }"
-    :role="drawerOpen ? 'dialog' : undefined" :aria-modal="drawerOpen ? true : undefined"
-    :aria-label="drawerOpen ? 'Navigation menu' : undefined" tabindex="-1" @keydown="handleDrawerKeydown">
+  <aside
+    id="app-sidebar"
+    ref="sidebar"
+    class="sidebar"
+    :class="{
+      'sidebar--open': drawerOpen,
+      'sidebar--clinical': showTherapistNav,
+      'sidebar--rail': collapsed,
+    }"
+    :role="drawerOpen ? 'dialog' : undefined"
+    :aria-modal="drawerOpen ? true : undefined"
+    :aria-label="drawerOpen ? 'Navigation menu' : undefined"
+    tabindex="-1"
+    @keydown="handleDrawerKeydown"
+  >
     <!-- Logo -->
     <div class="sidebar-logo">
       <img :src="logoMark" alt="" aria-hidden="true" class="logo-mark" />
-      <span class="logo-text">STREAM</span>
+      <div v-if="!collapsed">
+        <span class="logo-text">STREAM</span>
+        <div v-if="showTherapistNav" class="brand-role">Therapist Portal</div>
+      </div>
     </div>
 
     <!-- Nav -->
@@ -13,35 +28,25 @@
       <!-- Therapist pages: hidden from admins (no therapist profile, so they would be empty) and from
            therapists who are not verified and active (the router sends those to Account status). -->
       <template v-if="showTherapistNav">
-        <div class="nav-section-label">Patient care</div>
-        <router-link to="/dashboard" class="nav-item" active-class="nav-item--active">
-          <AppIcon :icon="LayoutDashboard" />
-          <span>Dashboard</span>
-        </router-link>
-        <router-link to="/patients" class="nav-item" :class="{ 'nav-item--active': $route.name === 'patient-profile' }" active-class="nav-item--active">
-          <AppIcon :icon="Users" />
-          <span>Patients</span>
-        </router-link>
-
-        <router-link to="/assign-exercise" class="nav-item" active-class="nav-item--active">
-          <AppIcon :icon="ClipboardCheck" />
-          <span>Assign Exercise</span>
-        </router-link>
-        <div class="nav-section-label nav-group">Activity</div>
-        <router-link to="/alerts" class="nav-item" active-class="nav-item--active">
-          <AppIcon :icon="Bell" />
-          <span>Alerts</span>
-          <span v-if="unreadCount > 0" class="nav-badge">{{ unreadCount }}</span>
-        </router-link>
-        <router-link to="/messages" class="nav-item" active-class="nav-item--active">
-          <AppIcon :icon="MessageSquare" />
-          <span>Messages</span>
-          <span v-if="unreadMessageCount > 0" class="nav-badge">{{ unreadMessageCount }}</span>
-        </router-link>
-        <router-link to="/reports" class="nav-item" active-class="nav-item--active">
-          <AppIcon :icon="FileText" />
-          <span>Reports</span>
-        </router-link>
+        <template v-for="group in sections" :key="group.label">
+          <div v-if="!collapsed" class="nav-section-label">{{ group.label }}</div>
+          <div v-else class="rail-divider" />
+          <RouterLink
+            v-for="item in group.links"
+            :key="item.path"
+            :to="item.path"
+            class="nav-item"
+            active-class="nav-item--active"
+            :class="{
+              'nav-item--active': item.path === '/patients' && $route.name === 'patient-profile',
+            }"
+            :title="collapsed ? item.label : undefined"
+          >
+            <AppIcon :icon="item.icon" />
+            <span :class="{ 'sr-only': collapsed }">{{ item.label }}</span>
+            <span v-if="item.unread" class="nav-badge">{{ item.unread }}</span>
+          </RouterLink>
+        </template>
       </template>
 
       <template v-else-if="isAdmin">
@@ -61,17 +66,31 @@
       </template>
 
       <div class="nav-divider" />
-      <router-link to="/settings" class="nav-item" active-class="nav-item--active">
+      <router-link
+        to="/settings"
+        :title="collapsed ? 'Settings' : undefined"
+        class="nav-item"
+        active-class="nav-item--active"
+      >
         <AppIcon :icon="Settings" />
-        <span>Settings</span>
+        <span :class="{ 'sr-only': collapsed }">Settings</span>
       </router-link>
     </nav>
 
+    <button
+      v-if="drawerOpen"
+      type="button"
+      aria-label="Close navigation menu"
+      class="close-menu"
+      @click="emit('close')"
+    >
+      <AppIcon :icon="X" />
+    </button>
     <!-- User -->
     <div class="sidebar-user">
-      <div class="user-avatar">{{ initials }}</div>
-      <div class="user-info">
-        <div class="user-name">{{ therapistProfile?.name || user?.full_name || 'Admin' }}</div>
+      <div class="user-avatar" :title="displayName">{{ initials }}</div>
+      <div class="user-info" v-if="!collapsed">
+        <div class="user-name" :title="displayName">{{ displayName }}</div>
         <div class="user-role">{{ user?.role === 'admin' ? 'Admin' : 'Therapist' }}</div>
       </div>
       <button class="logout-btn" title="Logout" aria-label="Logout" @click="handleLogout">
@@ -91,14 +110,25 @@ import { usePatientStore } from '@/stores/patientStore'
 import { storeToRefs } from 'pinia'
 import logoMark from '@/assets/brand/stream-mark.png'
 import AppIcon from '@/components/shared/AppIcon.vue'
-import { Bell, ClipboardCheck, FileText, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldCheck, Users } from 'lucide-vue-next'
+import {
+  Bell,
+  ClipboardCheck,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-vue-next'
 
 const router = useRouter()
-const props = defineProps<{ drawerOpen: boolean }>()
+const props = defineProps<{ drawerOpen: boolean; collapsed: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const sidebar = ref<HTMLElement | null>(null)
 const focusable = 'a[href], button:not([disabled]), input:not([disabled])'
-defineExpose({ focusFirst: () => sidebar.value?.querySelector<HTMLElement>(focusable)?.focus() })
+defineExpose({ focusFirst: () => sidebar.value?.querySelector<HTMLElement>('nav a')?.focus() })
 
 function handleNavClick(event: MouseEvent) {
   if (props.drawerOpen && (event.target as Element).closest('a[href]')) emit('close')
@@ -111,9 +141,14 @@ function handleDrawerKeydown(event: KeyboardEvent) {
     emit('close')
   }
   if (event.key !== 'Tab' || !sidebar.value) return
-  const items = Array.from(sidebar.value.querySelectorAll<HTMLElement>(focusable))
-    .filter((item) => item.getClientRects().length > 0)
-  if (!items.length) { event.preventDefault(); sidebar.value.focus(); return }
+  const items = Array.from(sidebar.value.querySelectorAll<HTMLElement>(focusable)).filter(
+    (item) => item.getClientRects().length > 0,
+  )
+  if (!items.length) {
+    event.preventDefault()
+    sidebar.value.focus()
+    return
+  }
   if (event.shiftKey && document.activeElement === items[0]) {
     event.preventDefault()
     items[items.length - 1]?.focus()
@@ -141,10 +176,37 @@ const unreadMessageCount = computed(() =>
   }, 0),
 )
 
+const sections = computed(() => [
+  {
+    label: 'Patient care',
+    links: [
+      { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, unread: 0 },
+      { path: '/patients', label: 'Patients', icon: Users, unread: 0 },
+      { path: '/assign-exercise', label: 'Assign Exercise', icon: ClipboardCheck, unread: 0 },
+    ],
+  },
+  {
+    label: 'Activity',
+    links: [
+      { path: '/alerts', label: 'Alerts', icon: Bell, unread: unreadCount.value },
+      {
+        path: '/messages',
+        label: 'Messages',
+        icon: MessageSquare,
+        unread: unreadMessageCount.value,
+      },
+      { path: '/reports', label: 'Reports', icon: FileText, unread: 0 },
+    ],
+  },
+])
+const displayName = computed(
+  () =>
+    therapistProfile.value?.name ||
+    user.value?.full_name ||
+    (isAdmin.value ? 'Admin' : 'Therapist'),
+)
 const initials = computed(() => {
-  const name = therapistProfile.value?.name || user.value?.full_name
-  if (!name) return 'AD'
-  const parts = name.split(' ')
+  const parts = displayName.value.trim().split(/\s+/)
   return parts
     .map((p) => p[0])
     .join('')
@@ -220,7 +282,9 @@ const handleLogout = async () => {
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
   position: relative;
 }
 .nav-item:hover {
@@ -233,7 +297,7 @@ const handleLogout = async () => {
   font-weight: 700;
 }
 .nav-item--active::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   height: 24px;
@@ -241,8 +305,11 @@ const handleLogout = async () => {
   background: var(--teal);
   border-radius: var(--radius-xs);
 }
-.nav-group { margin-top: var(--spacing-4); }
-.nav-divider { border-top: 1px solid var(--border); margin: var(--spacing-4) var(--spacing-3); }
+
+.nav-divider {
+  border-top: 1px solid var(--border);
+  margin: var(--spacing-4) var(--spacing-3);
+}
 .nav-badge {
   margin-left: auto;
   background: var(--color-destructive);
@@ -304,11 +371,13 @@ const handleLogout = async () => {
   justify-content: center;
   min-width: 44px;
   height: 44px;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .logout-btn:hover {
   background: var(--status-danger-bg);
-  color: #EF4444;
+  color: #ef4444;
 }
 @media (max-width: 1180px) {
   .sidebar {
@@ -317,9 +386,150 @@ const handleLogout = async () => {
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
-  .sidebar--open { box-shadow: var(--shadow-sidebar); visibility: visible; transform: translateX(0); }
+  .sidebar--open {
+    box-shadow: var(--shadow-sidebar);
+    visibility: visible;
+    transform: translateX(0);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar { transition: none; }
+  .sidebar {
+    transition: none;
+  }
+}
+
+.close-menu {
+  position: absolute;
+  top: calc((var(--header-height) - 44px) / 2);
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 10px;
+}
+.sidebar--clinical {
+  --text-primary: #f8fbff;
+  --text-secondary: #d5e4f1;
+  --text-muted: #adc5d8;
+  --border: #ffffff24;
+  --bg-hover: #ffffff14;
+  --primary-text: #8ae2ff;
+  border: none;
+  background: #112b43;
+}
+.sidebar--clinical .sidebar-logo {
+  padding-inline: 22px;
+  gap: 10px;
+}
+.sidebar--clinical .logo-mark {
+  width: 40px;
+  height: 40px;
+}
+.brand-role {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.sidebar--clinical .sidebar-nav {
+  padding: 16px 14px;
+  gap: 5px;
+}
+.sidebar--clinical .nav-section-label {
+  padding: 12px 14px 5px;
+  letter-spacing: 0.11em;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sidebar--clinical .nav-item + .nav-section-label {
+  margin-top: 12px;
+}
+.sidebar--clinical .nav-item {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 11px;
+  gap: 14px;
+  font-size: 15px;
+}
+.sidebar--clinical .nav-item--active {
+  background: var(--color-primary-solid);
+  color: white;
+  font-weight: 650;
+}
+.sidebar--clinical .nav-item--active::before {
+  display: none;
+}
+.sidebar--clinical .nav-item--active .nav-badge {
+  background: white;
+  color: #103b55;
+}
+.sidebar--clinical .sidebar-user {
+  padding: 18px 14px 18px 20px;
+  gap: 10px;
+}
+.sidebar--clinical .user-avatar {
+  width: 38px;
+  height: 38px;
+  color: #dcfffa;
+  background: #155660;
+  border: 1px solid #429992;
+}
+.sidebar--clinical .user-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar--clinical .logout-btn:hover,
+.close-menu:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.sidebar--clinical :focus-visible {
+  outline: 2px solid #87e9df;
+  outline-offset: 1px;
+}
+.sidebar--clinical .sidebar-nav::after {
+  content: '';
+  flex: 1 1 130px;
+  min-height: 0;
+  max-height: 155px;
+  margin: auto -14px -16px;
+  background:
+    url('@/assets/brand/sweep.svg') 75% 55% / 165% auto no-repeat,
+    url('@/assets/brand/coast.svg') bottom / 180% 92% no-repeat;
+  opacity: 0.18;
+  pointer-events: none;
+}
+.sidebar--clinical .nav-divider,
+.rail-divider {
+  border-top: 1px solid var(--border);
+  margin: 12px;
+}
+.rail-divider:first-child {
+  display: none;
+}
+.sidebar--rail .sidebar-logo,
+.sidebar--rail .nav-item {
+  justify-content: center;
+  padding-inline: 0;
+}
+.sidebar--rail .sidebar-user {
+  flex-direction: column;
+  padding: 14px 0;
+}
+.sidebar--rail .nav-badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+@media (max-height: 740px) {
+  .sidebar--clinical .sidebar-nav::after {
+    display: none;
+  }
 }
 </style>

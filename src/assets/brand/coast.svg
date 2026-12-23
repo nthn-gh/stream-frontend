@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="coast" viewBox="0 0 1440 700" preserveAspectRatio="none" fill="none">
+<defs>
+<linearGradient id="wave1" x1="0" y1="0" x2=".9" y2=".7">
+<stop stop-color="#99d9ef"/>
+<stop offset="1" stop-color="#ccf1f5"/>
+</linearGradient>
+<linearGradient id="wave2" x1=".4" y1=".6" x2=".95" y2=".8">
+<stop stop-color="#1399cb" stop-opacity=".42"/>
+<stop offset="1" stop-color="#47cec4" stop-opacity=".46"/>
+</linearGradient>
+<linearGradient id="wave3" x1=".4" y1=".65" x2=".95" y2=".9">
+<stop stop-color="#127eac" stop-opacity=".4"/>
+<stop offset="1" stop-color="#44c2ac" stop-opacity=".5"/>
+</linearGradient>
+</defs>
+<path d="M0 410C440 205 736 430 978 396S1308 276 1440 220V700H0Z" fill="url(#wave1)" opacity=".48"/>
+<path d="M0 420 C485 303 591 555 958 542 S1318 335 1440 320 V700H0Z" fill="url(#wave2)" opacity=".56"/>
+<path d="M0 511C411 372 646 663 927 628 S1304 488 1440 477V700H0Z" fill="url(#wave3)" opacity=".54"/>
+<path d="M0 567C377 520 636 741 996 688 S1271 589 1440 554V700H0Z" fill="url(#wave3)" opacity=".7"/>
+</svg>

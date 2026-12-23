@@ -2,11 +2,11 @@
   <div class="page">
     <PageHeader title="Assign Exercise Plan" />
 
-    <AppCard>
-      <div class="step-indicator">
+    <AppCard class="step-panel">
+      <div class="step-indicator" role="group" aria-label="Assignment progress">
         <div v-for="(step, index) in steps" :key="step" class="step-item" :aria-current="currentStep === index ? 'step' : undefined">
           <div class="step-number" :class="{ active: currentStep === index, complete: currentStep > index }">
-            {{ index + 1 }}
+            <AppIcon v-if="currentStep > index" :icon="Check" size="sm" /><span v-else>{{ index + 1 }}</span>
           </div>
           <span class="step-label" :class="{ active: currentStep >= index }">{{ step }}</span>
         </div>
@@ -615,8 +615,8 @@ onMounted(async () => {
 .step-indicator {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--spacing-4);
+  justify-content: space-evenly;
+  gap: var(--spacing-3);
   flex-wrap: wrap;
 }
 
@@ -640,6 +640,7 @@ onMounted(async () => {
 }
 
 .step-number.active {
+  box-shadow:0 0 0 4px var(--primary-light);
   background: var(--color-primary-solid);
   color: white;
 }
@@ -734,7 +735,7 @@ onMounted(async () => {
 }
 
 .patient-avatar {
-  width: 40px;
+  width: 44px;
   height: 44px;
   border-radius: 50%;
   background: var(--primary-light);
@@ -969,4 +970,11 @@ summary { cursor: pointer; text-align: left; color: var(--primary-text); }
 @media (max-width: 380px) {
   .step-item:not([aria-current]) { display: none; }
 }
+
+.step-item[aria-current] .step-label {font-weight:700;color:var(--primary-text)}
+.patient-card.selected,.exercise-card.selected{box-shadow:inset 0 0 0 1px var(--primary-text)}
+.patient-card{align-items:center}
+.patient-card.selected .patient-avatar{background:var(--color-primary-solid);color:white}
+@media(max-width:600px){.step-panel{padding-inline:12px}.step-label{font-size:13px}}
+
 </style>

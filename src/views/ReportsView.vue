@@ -11,10 +11,15 @@
       Unable to load patients. Refresh the page to try again.
     </p>
     <section v-else class="sl-card" aria-labelledby="progress-title">
-      <h2 id="progress-title" class="t-h4">Patient progress</h2>
-      <p class="report-copy">
-        Review completed sessions, average score and range of motion before exporting a PDF.
-      </p>
+      <div class="report-intro">
+        <div class="report-mark"><AppIcon :icon="ChartNoAxesCombined" size="lg" /></div>
+        <div>
+          <h2 id="progress-title" class="t-h4">Patient progress</h2>
+          <p class="report-copy">
+            Review completed sessions, average score and range of motion before exporting a PDF.
+          </p>
+        </div>
+      </div>
       <form class="report-filters" @submit.prevent="applyFilters">
         <div class="sl-field">
           <label for="rp-patient">Patient</label>
@@ -122,7 +127,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js'
-import { Download } from 'lucide-vue-next'
+import { Download, ChartNoAxesCombined } from 'lucide-vue-next'
 import { usePatientStore } from '@/stores/patientStore'
 import { useReportStore } from '@/stores/reportStore'
 import { storeToRefs } from 'pinia'
@@ -273,6 +278,44 @@ onMounted(async () => {
   }
   .sl-card {
     padding: var(--spacing-4);
+  }
+}
+
+.report-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.report-intro .report-copy {
+  margin-bottom: 0;
+}
+.report-mark {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: var(--primary-light);
+  color: var(--primary-text);
+  border-radius: 14px;
+}
+#report-detail .sl-grid > div {
+  background: var(--bg-input);
+  padding: 16px;
+  border-radius: 12px;
+}
+#report-detail .sl-grid .t-body-md {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  margin-top: 6px;
+}
+@media (max-width: 480px) {
+  .report-mark {
+    display: none;
   }
 }
 </style>
