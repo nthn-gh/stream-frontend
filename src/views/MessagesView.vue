@@ -44,7 +44,7 @@
             :class="{ 'has-unread': conversation.unreadCount }"
             @click="selectConversation(conversation)"
           >
-            <AppAvatar :name="conversation.patientName" :src="conversation.avatarUrl" aria-hidden="true" />
+            <AppAvatar color="var(--bg-input)" :name="conversation.patientName" :src="conversation.avatarUrl" aria-hidden="true" />
             <span class="conversation-summary">
               <span class="conversation-meta">
                 <strong>{{ conversation.patientName }}</strong>
@@ -78,7 +78,7 @@
             <button ref="backButton" type="button" class="back-to-list" aria-label="Back to conversations" @click="closeThread">
               <AppIcon :icon="ArrowLeft" />
             </button>
-            <AppAvatar :name="activeConversation.patientName" :src="activeConversation.avatarUrl" aria-hidden="true" />
+            <AppAvatar color="var(--bg-input)" :name="activeConversation.patientName" :src="activeConversation.avatarUrl" aria-hidden="true" />
             <h2>{{ activeConversation.patientName }}</h2>
             <RouterLink class="patient-link" :to="`/patients/${activeConversation.patientId}`" aria-label="View patient">
               <span>View patient</span>
@@ -434,8 +434,12 @@ h2 {
 }
 .conversation-row + .conversation-row { margin-top: 2px; }
 .conversation-row[aria-pressed="true"] {
-  background: var(--primary-light);
-  box-shadow: inset 3px 0 var(--teal);
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 28%, var(--border));
+}
+.messages-shell .sl-avatar {
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
 }
 .conversation-summary { min-width: 0; }
 .conversation-meta { align-items: baseline; }
@@ -468,8 +472,8 @@ time {
 .conversation-row[aria-pressed="true"] :is(.conversation-preview, time) { color: var(--text-secondary); }
 .unread-count {
   flex: none;
-  background: var(--color-primary-solid);
-  color: white;
+  background: var(--primary-light);
+  color: var(--primary-text);
   font-weight: 700;
   font-size: 12px;
   line-height: 22px;
@@ -543,9 +547,9 @@ time {
 }
 .from-me { align-items: flex-end; }
 .from-me .thread-bubble {
-  background: var(--color-primary-solid);
-  color: white;
-  border-color: transparent;
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-card));
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--primary) 20%, var(--border));
   border-radius: 16px 16px 4px;
 }
 .message time { margin-inline: 4px; }
