@@ -1,7 +1,7 @@
 <template>
   <main class="login-page">
     <div class="scene" aria-hidden="true">
-      <div class="art"><img :src="reach" alt="" fetchpriority="high" /></div>
+      <div class="art"><img :src="reach" alt="" width="1254" height="1254" fetchpriority="high" /></div>
     </div>
     <div class="form-container">
       <div class="brand">
@@ -179,22 +179,25 @@ const handleLogin = async () => {
   mask-image: linear-gradient(90deg, transparent 46%, black 64%);
 }
 .art {
-  width: 55%;
+  width: 58%;
   height: 100%;
-  max-height: 68.75vw;
-  mask-image: linear-gradient(90deg, black 95%, transparent);
+  max-height: 64vw;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: left 32%;
+  object-position: 44% 38%;
+  /* Let the window light blend into the sign-in area, keeping the reaching hand clear. */
   mask-image:
-    linear-gradient(90deg, black 34%, #000e 50%, #0009 72%, transparent 99%),
-    radial-gradient(ellipse 26.5% 26% at 76% 25%, black 45%, #000e 67%, transparent 96%);
+    linear-gradient(90deg, black 56%, #000c 68%, transparent 98%),
+    radial-gradient(ellipse 24% 38% at 76% 32%, black 50%, transparent 100%);
 }
 .form-container {
-  width: min(34vw, 418px);
+  width: min(34vw, 460px);
   justify-self: center;
   margin-left: 50%;
 }
@@ -283,34 +286,38 @@ h1 {
   color: var(--status-danger-text);
   font-size: 14px;
 }
-@media (max-width: 1060px) {
+@media (max-aspect-ratio: 100/64) {
   .art {
-    width: 52%;
-    max-height: 65vw;
+    --fade: clamp(0px, 100svh - 64vw, 8vw);
+    mask-image: linear-gradient(transparent, black var(--fade), black calc(100% - var(--fade)), transparent);
+  }
+}
+@media (max-width: 1100px) {
+  .art {
+    width: 55%;
+    max-height: 58vw;
+    --fade: clamp(0px, 100svh - 58vw, 7vw);
   }
   .form-container {
     width: 39vw;
   }
 }
-@media (max-aspect-ratio: 3/2) and (min-width: 761px) {
+@media (max-width: 900px) and (orientation: landscape) {
   .art {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    mask-image:
-      linear-gradient(transparent, black 10%, black 72%, transparent),
-      linear-gradient(90deg, black 95%, transparent);
-    mask-composite: intersect;
+    width: 51%;
+    max-height: 54vw;
+    mask-image: linear-gradient(transparent, black 12%, black 85%, transparent);
+  }
+  .form-container {
+    width: 44vw;
+  }
+  h1 {
+    font-size: clamp(26px, 4vw, 34px);
   }
 }
-@media (min-aspect-ratio: 19/10) {
-  .art img {
-    object-position: left 20%;
-  }
-}
-@media (max-width: 760px) {
+@media (max-width: 519px), (orientation: portrait) {
   .login-page {
-    --banner: clamp(160px, 36svh, 380px);
+    --banner: min(69vw, 43svh);
     padding: var(--banner) 0 28px;
     align-items: start;
     background: linear-gradient(153deg, #b9eaff, #e5f7ff 52%, #daf6ef);
@@ -319,18 +326,20 @@ h1 {
     display: none;
   }
   .scene::before {
-    background-size: 150% 53%;
+    background-size: 150% 46%;
     opacity: 0.58;
   }
   .art {
     width: 100%;
-    height: calc(var(--banner) + 65px);
+    height: calc(var(--banner) + 20px);
     max-height: none;
+    top: 0;
+    transform: none;
     mask-image: none;
   }
   .art img {
-    object-position: center 35%;
-    mask-image: linear-gradient(black 42%, #000c 54%, #0002 76%, transparent 88%);
+    object-position: center 34%;
+    mask-image: linear-gradient(black 62%, #000b 75%, transparent 99%);
   }
   .form-container {
     width: min(calc(100% - 40px), 430px);
@@ -368,7 +377,7 @@ h1 {
 }
 @media (max-height: 760px) {
   .login-page {
-    --banner: clamp(124px, 28svh, 214px);
+    --banner: min(60vw, 32svh);
   }
   .brand {
     margin-bottom: 16px;
@@ -379,6 +388,38 @@ h1 {
   .login-form {
     margin-top: 16px;
     gap: 14px;
+  }
+}
+@media (max-height: 540px) and (min-width: 520px) and (orientation: landscape) {
+  .scene::after {
+    display: none;
+  }
+  .login-page {
+    padding: 8px 0 16px;
+  }
+  .brand {
+    font-size: 17px;
+    margin-bottom: 6px;
+  }
+  .brand img {
+    width: 36px;
+  }
+  .login-form {
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .login-form :deep(.input-shell) {
+    min-height: 46px;
+    padding-left: 10px;
+    gap: 6px;
+  }
+  .btn-login {
+    height: 46px;
+    margin-top: 2px;
+  }
+  .account-help {
+    margin-top: 12px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
