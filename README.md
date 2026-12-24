@@ -65,9 +65,11 @@ The first render and its registered requests determine readiness. Later navigati
 background updates and button actions use local feedback.
 
 For sign-in, startup and the SVG introduction run in parallel. The form mounts after the
-last ECG point finishes drawing (9.55 seconds in the supplied artwork) and routing is ready.
-Only the heartbeat repeats if startup takes longer. The overlay fades for 350 ms before
-releasing input and scrolling. Authenticated routes and session errors skip the animation
+last ECG point finishes drawing and routing is ready. Vite scales the original 9.55-second
+intro to 4.65 seconds, leaving 350 ms for the overlay to fade and release input and scrolling.
+Sign-in is usable about five seconds after the animation starts on a ready connection.
+If startup takes longer, only the heartbeat repeats at its original 1.56-second pace.
+Authenticated routes and session errors skip the animation
 wait. Reduced motion shows the static mark and skips the fade. A failed startup or a
 30-second stall shows a retry screen.
 Run `npm run test:e2e -- e2e/startup-loader.spec.ts` for the mocked startup scenarios.

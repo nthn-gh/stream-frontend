@@ -75,6 +75,27 @@ test.describe('STREAM startup', () => {
     await page.goto('/#/login', { waitUntil: 'domcontentloaded' })
     await login.requested
     const end = page.locator('stream-startup .st-end')
+    const timing = await page.locator('stream-startup').evaluate((overlay) => {
+      const animations = overlay
+        .getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation)
+      const intro = animations.filter((a) => a.effect?.getTiming().iterations === 1)
+      const loops = animations.filter((a) => a.effect?.getTiming().iterations === Infinity)
+      return {
+        lastFrame: Math.max(...intro.map((a) => Number(a.effect!.getComputedTiming().endTime))),
+        endpoint: intro.find((a) => a.animationName === 'stCap')?.effect?.getComputedTiming()
+          .endTime,
+        pulses: loops.map((a) => [a.effect!.getTiming().delay, a.effect!.getTiming().duration]),
+        fade: getComputedStyle(overlay).transitionDuration,
+      }
+    })
+    expect(timing.lastFrame).toBeCloseTo(4650)
+    expect(timing.endpoint).toBeCloseTo(4650)
+    expect(timing.pulses).toEqual([
+      [4650, 1560],
+      [4650, 1560],
+    ])
+    expect(timing.fade).toBe('0.35s')
     await end.evaluate((node) => node.getAnimations()[0]!.finished.then(() => true))
     await expect(page.locator('stream-startup')).not.toHaveClass(/is-exiting/)
     await expect(page.locator('#app')).toHaveJSProperty('inert', true)
