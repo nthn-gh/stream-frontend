@@ -9,7 +9,7 @@
 
     <PageHeader title="Settings" />
 
-    <div class="settings-layout" :class="{ 'therapist-settings': !authStore.isAdmin && authStore.therapistAccess === 'active' }">
+    <div class="settings-layout" :class="{ 'portal-settings': authStore.isAdmin || authStore.therapistAccess === 'active' }">
     <div class="portal-tabs">
       <button
         v-for="tab in tabs"
@@ -17,7 +17,7 @@
         @click="activeTab = tab.key"
         :aria-pressed="activeTab === tab.key"
       >
-        <AppIcon v-if="!authStore.isAdmin && authStore.therapistAccess === 'active'" :icon="tab.icon" size="sm" />
+        <AppIcon v-if="authStore.isAdmin || authStore.therapistAccess === 'active'" :icon="tab.icon" size="sm" />
         {{ tab.label }}
       </button>
     </div>
@@ -25,7 +25,15 @@
     <!-- Content Area -->
     <div class="settings-content">
       <!-- Profile Tab -->
-      <div v-if="activeTab === 'profile'">
+      <AppCard v-if="activeTab === 'profile' && authStore.isAdmin" class="admin-profile">
+        <div class="avatar-large" aria-hidden="true">{{ initials }}</div>
+        <div>
+          <h2 class="h4">{{ user?.full_name || 'Administrator' }}</h2>
+          <p>{{ user?.email }}</p>
+          <p class="form-note">Administrator account</p>
+        </div>
+      </AppCard>
+      <div v-else-if="activeTab === 'profile'">
         <AppCard>
           <h3 class="h4" style="margin-bottom: var(--spacing-6)">Profile Information</h3>
 
@@ -197,28 +205,31 @@
               </select>
             </div>
 
-            <div class="form-group">
-              <label for="field-preferencesForm-dateFormat" class="form-label">Date Format</label>
-              <select id="field-preferencesForm-dateFormat" v-model="preferencesForm.dateFormat" class="sl-select">
-                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-              </select>
-            </div>
+            <p v-if="authStore.isAdmin" class="form-note">Theme changes are saved on this device.</p>
+            <template v-else>
+              <div class="form-group">
+                <label for="field-preferencesForm-dateFormat" class="form-label">Date Format</label>
+                <select id="field-preferencesForm-dateFormat" v-model="preferencesForm.dateFormat" class="sl-select">
+                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                  <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                </select>
+              </div>
 
-            <div class="form-group">
-              <label for="field-preferencesForm-timeFormat" class="form-label">Time Format</label>
-              <select id="field-preferencesForm-timeFormat" v-model="preferencesForm.timeFormat" class="sl-select">
-                <option value="12h">12 Hour</option>
-                <option value="24h">24 Hour</option>
-              </select>
-            </div>
+              <div class="form-group">
+                <label for="field-preferencesForm-timeFormat" class="form-label">Time Format</label>
+                <select id="field-preferencesForm-timeFormat" v-model="preferencesForm.timeFormat" class="sl-select">
+                  <option value="12h">12 Hour</option>
+                  <option value="24h">24 Hour</option>
+                </select>
+              </div>
 
-            <div class="form-actions">
-              <AppButton variant="primary" :disabled="isSaving" @click="savePreferences">
-                {{ isSaving ? 'Saving...' : 'Save Preferences' }}
-              </AppButton>
-            </div>
+              <div class="form-actions">
+                <AppButton variant="primary" :disabled="isSaving" @click="savePreferences">
+                  {{ isSaving ? 'Saving...' : 'Save Preferences' }}
+                </AppButton>
+              </div>
+            </template>
           </div>
         </AppCard>
       </div>
@@ -248,12 +259,12 @@ const activeTab = ref('profile')
 const isSaving = ref(false)
 const successMessage = ref('')
 
-const tabs = [
+const tabs = computed(() => [
   { key: 'profile', label: 'Profile', icon: UserRound },
   { key: 'security', label: 'Security', icon: ShieldCheck },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
-]
+].filter(tab => !authStore.isAdmin || tab.key !== 'notifications'))
 
 // Only the name is editable here. Email is the sign-in identity and license_number is
 // admin-only in the database, so both are shown read-only straight from the store.
@@ -285,8 +296,9 @@ watch(() => preferencesForm.value.theme, (newTheme) => {
 })
 
 const initials = computed(() => {
-  if (!therapistProfile.value?.name) return 'T'
-  const parts = therapistProfile.value.name.split(' ')
+  const name = authStore.isAdmin ? user.value?.full_name : therapistProfile.value?.name
+  if (!name) return authStore.isAdmin ? 'A' : 'T'
+  const parts = name.trim().split(/\s+/)
   return parts
     .map((p) => p[0])
     .join('')
@@ -449,6 +461,12 @@ const resetSecurityForm = () => {
   gap: var(--spacing-6);
 }
 
+.admin-profile { display: flex; gap: 18px; align-items: center; overflow-wrap: anywhere; }
+.admin-profile .avatar-large { flex: none; }
+.admin-profile p { margin-top: 4px; color: var(--text-secondary); }
+@media (max-width: 480px) {
+  .admin-profile { flex-direction: column; align-items: start; }
+}
 /* Profile Layout */
 .profile-layout {
   display: flex;
@@ -671,15 +689,15 @@ const resetSecurityForm = () => {
 }
 
 .settings-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--page-gap)}
-.therapist-settings .portal-tabs button{display:flex;align-items:center;justify-content:center;gap:10px}
+.portal-settings .portal-tabs button{display:flex;align-items:center;justify-content:center;gap:10px}
 @media(min-width:960px){
- .therapist-settings{grid-template-columns:210px minmax(0,1fr);align-items:start}
- .therapist-settings .portal-tabs{flex-direction:column}
- .therapist-settings .portal-tabs button{justify-content:flex-start}
+ .portal-settings{grid-template-columns:210px minmax(0,1fr);align-items:start}
+ .portal-settings .portal-tabs{flex-direction:column}
+ .portal-settings .portal-tabs button{justify-content:flex-start}
 }
 @media(max-width:600px){
- .therapist-settings .portal-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .therapist-settings .portal-tabs button{gap:5px}
+ .portal-settings .portal-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .portal-settings .portal-tabs button{gap:5px}
 }
 
 </style>

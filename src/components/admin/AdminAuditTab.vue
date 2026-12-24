@@ -1,5 +1,5 @@
 <template>
-  <div :aria-busy="isLoading">
+  <div class="adm-records adm-audit" :aria-busy="isLoading">
     <div class="adm-toolbar">
       <div class="adm-toolbar__filters">
         <div class="adm-field">
@@ -10,12 +10,11 @@
           </select>
         </div>
       </div>
-      <AppButton variant="secondary" size="small" :loading="isLoading" @click="load">Refresh</AppButton>
+      <p class="adm-note audit-intro">Audit entries are read-only.</p>
+      <AppButton variant="secondary" :loading="isLoading" @click="load">
+        <AppIcon v-if="!isLoading" :icon="RefreshCw" size="sm" /> Refresh
+      </AppButton>
     </div>
-
-    <p class="adm-note audit-intro">
-      Every administrator action is recorded here by the database. Entries cannot be edited or deleted.
-    </p>
 
     <div v-if="error" class="adm-banner adm-banner--error" role="alert">
       <span>{{ hasLoaded ? 'The audit log could not be refreshed and may be out of date.' : 'The audit log could not be loaded.' }} {{ error }}</span>
@@ -48,14 +47,14 @@
 
         <AppTable :columns="COLUMNS" caption="Administrator audit log, newest first">
           <tr v-for="entry in entries" :key="entry.id">
-            <td class="adm-nowrap">{{ formatDateTime(entry.created_at) }}</td>
-            <td>{{ entry.actor_email || 'Unknown administrator' }}</td>
-            <td><AppBadge :variant="actionVariant(entry.action)">{{ actionLabel(entry.action) }}</AppBadge></td>
-            <td>
-              <div>{{ describeTarget(entry).name }}</div>
+            <td :data-label="COLUMNS[0]!.label" class="adm-date">{{ formatDateTime(entry.created_at) }}</td>
+            <td :data-label="COLUMNS[1]!.label">{{ entry.actor_email || 'Unknown administrator' }}</td>
+            <td :data-label="COLUMNS[2]!.label"><AppBadge :variant="actionVariant(entry.action)">{{ actionLabel(entry.action) }}</AppBadge></td>
+            <td :data-label="COLUMNS[3]!.label">
+              <div class="adm-person__name">{{ describeTarget(entry).name }}</div>
               <div class="adm-sub">{{ describeTarget(entry).kind }}</div>
             </td>
-            <td class="audit-details">
+            <td :data-label="COLUMNS[4]!.label" class="audit-details">
               <span v-for="(line, index) in describeDetails(entry)" :key="index" class="audit-details__line">{{ line }}</span>
             </td>
           </tr>
@@ -79,7 +78,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue'
-import { ScrollText } from 'lucide-vue-next'
+import { RefreshCw, ScrollText } from 'lucide-vue-next'
 import { AUDIT_ACTIONS, fetchAuditLog, toAdminApiError } from '@/services/adminApi'
 import type { AuditLogEntry } from '@/services/adminApi'
 import type { Json } from '@/services/database.types'
@@ -92,11 +91,11 @@ import AppTable from '@/components/shared/AppTable.vue'
 import { formatDateTime } from './format'
 
 const COLUMNS = [
-  { key: 'when', label: 'When' },
-  { key: 'actor', label: 'Administrator' },
-  { key: 'action', label: 'Action' },
-  { key: 'target', label: 'Applies to' },
-  { key: 'details', label: 'Details' },
+  { key: 'when', label: 'When', width: '16%' },
+  { key: 'actor', label: 'Administrator', width: '21%' },
+  { key: 'action', label: 'Action', width: '19%' },
+  { key: 'target', label: 'Applies to', width: '17%' },
+  { key: 'details', label: 'Details', width: '27%' },
 ]
 const PAGE_SIZE = 25
 
@@ -263,10 +262,11 @@ onMounted(() => {
 
 <style scoped>
 .audit-intro {
-  margin-bottom: var(--spacing-4);
+  align-self: flex-end;
+  padding-bottom: 10px;
 }
 .audit-details {
-  min-width: 240px;
+  line-height: 1.55;
 }
 .audit-details__line {
   display: block;

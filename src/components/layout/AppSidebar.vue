@@ -5,7 +5,7 @@
     class="sidebar"
     :class="{
       'sidebar--open': drawerOpen,
-      'sidebar--clinical': showTherapistNav,
+      'sidebar--clinical': showTherapistNav || isAdmin,
       'sidebar--rail': collapsed,
     }"
     :role="drawerOpen ? 'dialog' : undefined"
@@ -19,7 +19,8 @@
       <img :src="logoMark" alt="" aria-hidden="true" class="logo-mark" />
       <div v-if="!collapsed">
         <span class="logo-text">STREAM</span>
-        <div v-if="showTherapistNav" class="brand-role">Therapist Portal</div>
+        <div v-if="isAdmin" class="brand-role">Admin Portal</div>
+        <div v-else-if="showTherapistNav" class="brand-role">Therapist Portal</div>
       </div>
     </div>
 
@@ -50,10 +51,10 @@
       </template>
 
       <template v-else-if="isAdmin">
-        <div class="nav-section-label">ADMINISTRATION</div>
-        <router-link to="/admin" class="nav-item" active-class="nav-item--active">
+        <div v-if="!collapsed" class="nav-section-label">Workspace</div>
+        <router-link to="/admin" :title="collapsed ? 'Administration' : undefined" class="nav-item" active-class="nav-item--active">
           <AppIcon :icon="ShieldCheck" />
-          <span>Administration</span>
+          <span :class="{ 'sr-only': collapsed }">Administration</span>
         </router-link>
       </template>
 
