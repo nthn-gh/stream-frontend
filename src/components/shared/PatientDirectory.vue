@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ChevronRight, Search } from 'lucide-vue-next'
@@ -123,6 +124,8 @@ import AppAvatar from './AppAvatar.vue'
 import AppBadge from './AppBadge.vue'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
+
+const { dateText } = usePortalDates()
 
 const props = defineProps<{
   patients: Patient[]
@@ -169,11 +172,7 @@ function open(id: string) {
 }
 function formatDate(date?: string | null) {
   if (!date) return 'No sessions'
-  return new Date(date).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return dateText(date)
 }
 </script>
 

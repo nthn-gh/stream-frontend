@@ -1,3 +1,4 @@
+import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js'
@@ -84,9 +85,9 @@ export const useAlertStore = defineStore('alert', () => {
 
       alerts.value = (data ?? []) as unknown as AlertWithPatient[]
       return alerts.value
-    } catch (err: any) {
+    } catch (err) {
       alerts.value = []
-      error.value = err.message || 'Unable to load alerts'
+      error.value = errorMessage(err, 'Unable to load alerts')
       return []
     } finally {
       isLoading.value = false
@@ -117,8 +118,8 @@ export const useAlertStore = defineStore('alert', () => {
       )
 
       return { success: true as const }
-    } catch (err: any) {
-      error.value = err.message || 'Unable to resolve alert'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to resolve alert')
       return { success: false as const, error: error.value }
     } finally {
       isLoading.value = false

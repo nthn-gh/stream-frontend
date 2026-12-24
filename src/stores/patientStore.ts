@@ -1,5 +1,6 @@
 // STREAM Therapist Dashboard - Patient Store
 
+import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/services/supabase'
@@ -77,15 +78,28 @@ export const usePatientStore = defineStore('patient', () => {
       if (fetchError) throw fetchError
 
       patients.value = data || []
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      error.value = errorMessage(err)
       console.error('Error fetching patients:', err)
     } finally {
       isLoading.value = false
     }
   }
 
+  // Ignore outstanding reads and writes when a record closes, including A → B → A navigation.
+  let recordVersion = 0
+  function closeRecord() {
+    recordVersion++
+    selectedPatient.value = null
+    patientSessions.value = []
+    patientNotes.value = []
+    isLoading.value = false
+    error.value = null
+  }
+
   async function fetchPatientById(id: string) {
+    closeRecord()
+    const version = recordVersion
     isLoading.value = true
     error.value = null
 
@@ -96,16 +110,21 @@ export const usePatientStore = defineStore('patient', () => {
         .eq('id', id)
         .single()
 
+      if (version !== recordVersion) return null
       if (fetchError) throw fetchError
 
+      if (data.id !== id || data.therapist_id !== useAuthStore().therapistProfile?.id) {
+        throw new Error('This patient record is unavailable.')
+      }
       selectedPatient.value = data
       return data
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      if (version !== recordVersion) return null
+      error.value = errorMessage(err)
       console.error('Error fetching patient:', err)
       return null
     } finally {
-      isLoading.value = false
+      if (version === recordVersion) isLoading.value = false
     }
   }
 
@@ -126,6 +145,7 @@ export const usePatientStore = defineStore('patient', () => {
   }
 
   async function fetchPatientSessions(patientId: string) {
+    const version = recordVersion
     isLoading.value = true
 
     try {
@@ -142,6 +162,7 @@ export const usePatientStore = defineStore('patient', () => {
         fetchError = legacy.error
       }
 
+      if (version !== recordVersion) return
       if (fetchError) throw fetchError
 
       // The session_logs sub-select only grabs a handful of columns, not
@@ -149,11 +170,12 @@ export const usePatientStore = defineStore('patient', () => {
       // matches the pre-existing `as any[]` bypass, just typed for
       // consumers instead of erasing the type entirely.
       patientSessions.value = (data as unknown as SessionWithExercise[]) || []
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      if (version !== recordVersion) return
+      error.value = errorMessage(err)
       console.error('Error fetching sessions:', err)
     } finally {
-      isLoading.value = false
+      if (version === recordVersion) isLoading.value = false
     }
   }
 
@@ -180,8 +202,8 @@ export const usePatientStore = defineStore('patient', () => {
       if (fetchError) throw fetchError
 
       patientProgress.value = data || []
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      error.value = errorMessage(err)
       console.error('Error fetching progress:', err)
     } finally {
       isLoading.value = false
@@ -189,6 +211,7 @@ export const usePatientStore = defineStore('patient', () => {
   }
 
   async function fetchPatientNotes(patientId: string) {
+    const version = recordVersion
     isLoading.value = true
 
     try {
@@ -203,14 +226,16 @@ export const usePatientStore = defineStore('patient', () => {
         .eq('patient_id', patientId)
         .order('created_at', { ascending: false })
 
+      if (version !== recordVersion) return
       if (fetchError) throw fetchError
 
       patientNotes.value = data || []
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      if (version !== recordVersion) return
+      error.value = errorMessage(err)
       console.error('Error fetching notes:', err)
     } finally {
-      isLoading.value = false
+      if (version === recordVersion) isLoading.value = false
     }
   }
 
@@ -237,13 +262,19 @@ export const usePatientStore = defineStore('patient', () => {
 
       if (fetchError) throw fetchError
       patientSessionLogs.value = (data as SessionLog[]) || []
-    } catch (err: any) {
-      error.value = err.message
+    } catch (err) {
+      error.value = errorMessage(err)
       console.error('Error fetching session logs:', err)
     }
   }
 
   async function addNote(patientId: string, therapistId: string, note: string, sessionId: string | null = null) {
+    const auth = useAuthStore()
+    if (selectedPatient.value?.id !== patientId || selectedPatient.value.therapist_id !== therapistId ||
+        auth.therapistProfile?.id !== therapistId || auth.therapistAccess !== 'active') {
+      return { success: false, error: 'Reopen the patient record before saving.' }
+    }
+    const version = recordVersion
     isLoading.value = true
 
     try {
@@ -260,15 +291,18 @@ export const usePatientStore = defineStore('patient', () => {
 
       if (insertError) throw insertError
 
-      // Refresh notes
-      await fetchPatientNotes(patientId)
+      // The insert already returned the saved row. A second request could fail after a
+      // successful save, or deliver the previous patient's notes into a new chart.
+      if (version === recordVersion && data.patient_id === patientId) {
+        const saved = { ...data, therapist: { name: auth.therapistProfile?.name } }
+        patientNotes.value = [saved, ...patientNotes.value.filter((row) => row.id !== saved.id)]
+      }
 
       return { success: true, data }
-    } catch (err: any) {
-      error.value = err.message
-      return { success: false, error: error.value }
+    } catch (err) {
+      return { success: false, error: errorMessage(err) }
     } finally {
-      isLoading.value = false
+      if (version === recordVersion) isLoading.value = false
     }
   }
 
@@ -284,6 +318,7 @@ export const usePatientStore = defineStore('patient', () => {
     error,
     // Actions
     fetchPatients,
+    closeRecord,
     fetchPatientById,
     updateStrokeType,
     fetchPatientSessions,

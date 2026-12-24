@@ -223,30 +223,6 @@ export function durationText(totalSeconds: number | null): string {
   return `${minutes} min ${seconds} sec`
 }
 
-const MANILA = 'Asia/Manila'
-
-export function dateText(value: string | null): string {
-  if (!value) return DASH
-  return new Date(value).toLocaleDateString('en-US', { timeZone: MANILA, month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-export function dateTimeText(value: string | null): string {
-  if (!value) return DASH
-  return new Date(value).toLocaleString('en-US', {
-    timeZone: MANILA,
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
-export function shortDateText(value: string | null): string {
-  if (!value) return DASH
-  return new Date(value).toLocaleDateString('en-US', { timeZone: MANILA, month: 'short', day: 'numeric' })
-}
-
 // ---------------------------------------------------------------- pagination
 
 export const HISTORY_PAGE_SIZE = 25

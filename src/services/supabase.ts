@@ -39,3 +39,24 @@ export const isAuthenticated = async () => {
 }
 
 export default supabase
+
+// Verify with a separate, memory-only client. An incorrect password must never replace the
+// active session, even if the project's optional current-password requirement is disabled.
+export async function verifyCurrentPassword(email: string, password: string, userId: string) {
+  const verifier = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'stream-password-check',
+    },
+  })
+  const { data, error } = await verifier.auth.signInWithPassword({ email, password })
+  if (error || !data.session) return false
+  try {
+    return data.user.id === userId
+  } finally {
+    // Never revoke the user's portal session or sessions on other devices.
+    await verifier.auth.signOut({ scope: 'local' })
+  }
+}

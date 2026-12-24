@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, ref } from 'vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
@@ -68,13 +69,14 @@ import { sessionCheckBadges } from '@/composables/sessionChecks'
 import {
   accuracyNote,
   accuracyText,
-  dateTimeText,
   durationText,
   pageOf,
   repsText,
   romText,
   type HistoryRow,
 } from '@/composables/sessionHistory'
+
+const { dateTimeText } = usePortalDates('Asia/Manila')
 
 const props = defineProps<{
   /** Newest first (buildHistoryRows sorts them). */

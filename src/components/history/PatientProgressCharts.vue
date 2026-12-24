@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, ref, useId } from 'vue'
 import { Line } from 'vue-chartjs'
 import {
@@ -105,11 +106,8 @@ import AppTable from '@/components/shared/AppTable.vue'
 import {
   accuracyNote,
   accuracyText,
-  dateText,
-  dateTimeText,
   repsText,
   romText,
-  shortDateText,
   type HistoryRow,
 } from '@/composables/sessionHistory'
 import {
@@ -124,6 +122,8 @@ import {
   type SeriesPoint,
 } from '@/composables/progressSeries'
 import { useRecordChartColors } from '@/components/history/useRecordChartColors'
+
+const { dateText, shortDateText, dateTimeText } = usePortalDates('Asia/Manila')
 
 const chartColors = useRecordChartColors()
 

@@ -106,17 +106,17 @@
           <div class="form-container">
             <div class="form-group">
               <label for="field-securityForm-currentPassword" class="form-label">Current Password</label>
-              <input id="field-securityForm-currentPassword" v-model="securityForm.currentPassword" type="password" class="form-input" />
+              <input id="field-securityForm-currentPassword" v-model="securityForm.currentPassword" :disabled="isSaving" autocomplete="current-password" type="password" class="form-input" />
             </div>
 
             <div class="form-group">
               <label for="field-securityForm-newPassword" class="form-label">New Password</label>
-              <input id="field-securityForm-newPassword" v-model="securityForm.newPassword" type="password" class="form-input" />
+              <input id="field-securityForm-newPassword" v-model="securityForm.newPassword" :disabled="isSaving" autocomplete="new-password" type="password" class="form-input" />
             </div>
 
             <div class="form-group">
               <label for="field-securityForm-confirmPassword" class="form-label">Confirm New Password</label>
-              <input id="field-securityForm-confirmPassword" v-model="securityForm.confirmPassword" type="password" class="form-input" />
+              <input id="field-securityForm-confirmPassword" v-model="securityForm.confirmPassword" :disabled="isSaving" autocomplete="new-password" type="password" class="form-input" />
             </div>
 
             <div class="form-actions">
@@ -335,6 +335,7 @@ const saveProfile = async () => {
 }
 
 const updatePassword = async () => {
+  if (isSaving.value) return
   // Validate passwords
   if (!securityForm.value.currentPassword || !securityForm.value.newPassword) {
     toast.error('Please fill in all password fields')
@@ -371,8 +372,8 @@ const updatePassword = async () => {
     }
 
     showSuccess('Password updated successfully!')
-  } catch (error) {
-    console.error('Error updating password:', error)
+  } catch {
+    securityForm.value.currentPassword = ''
     toast.error('Failed to update password. Please check your current password and try again.')
   } finally {
     isSaving.value = false

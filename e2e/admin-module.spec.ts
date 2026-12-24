@@ -148,7 +148,7 @@ test.describe.serial('administration module: manual test script', () => {
 
     await nina.goto('/#/settings')
     await nina.getByRole('button', { name: 'Security' }).click()
-    await nina.getByText('Current Password').locator('xpath=following-sibling::input').fill('x-old-not-real')
+    await nina.getByText('Current Password').locator('xpath=following-sibling::input').fill(INVITE_PASSWORD)
     await nina.getByText('New Password', { exact: true }).locator('xpath=following-sibling::input').fill('x-new-not-real-1')
     await nina.getByText('Confirm New Password').locator('xpath=following-sibling::input').fill('x-new-not-real-1')
     await nina.getByRole('button', { name: 'Update Password' }).click()

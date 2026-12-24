@@ -209,6 +209,12 @@ test('[MOCK] replay opens on demand, plays, pauses, scrubs, and returns keyboard
   await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible()
   await expect(slider).not.toHaveValue('0')
   await dialog.getByRole('button', { name: 'Pause' }).click()
+  // A slow runner can advance several samples before Pause. Step from a known frame.
+  await slider.focus()
+  await page.keyboard.press('End')
+  await expect(slider).toHaveValue('1000')
+  await dialog.getByRole('button', { name: 'Previous sample' }).click()
+  await expect(slider).toHaveValue('500')
   await dialog.getByRole('button', { name: 'Previous sample' }).click()
   await expect(slider).toHaveValue('0')
   await dialog.getByRole('button', { name: 'Next sample' }).click()

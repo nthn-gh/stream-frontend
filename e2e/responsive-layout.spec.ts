@@ -112,7 +112,7 @@ for (const width of [1440, 1024, 834, 390]) {
     await guest.setViewportSize({ width, height: 900 })
     await inactive.setViewportSize({ width, height: 900 })
     await guest.goto('/#/login')
-    await expect(guest.getByRole('heading', { name: 'Therapist Portal' })).toBeVisible()
+    await expect(guest.getByRole('heading', { name: 'Portal sign in' })).toBeVisible()
     await inactive.goto('/#/account-status')
     await expect(inactive.getByRole('heading', { name: 'Account status' })).toBeVisible()
     for (const page of [guest, inactive]) {

@@ -9,8 +9,8 @@
         STREAM
       </div>
       <section class="login-panel" aria-labelledby="login-title">
-        <h1 id="login-title">Therapist Portal</h1>
-        <p class="lead">Sign in to review progress and plan exercises.</p>
+        <h1 id="login-title">Portal sign in</h1>
+        <p class="lead">For STREAM therapists and administrators.</p>
         <form @submit.prevent="handleLogin" class="login-form">
           <AppInput
             v-model="form.email"

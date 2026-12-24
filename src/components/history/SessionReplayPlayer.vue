@@ -45,6 +45,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { usePortalDates } from '@/composables/usePortalDates'
 import AppButton from '@/components/shared/AppButton.vue'
 import { LOW_VISIBILITY, frameIndexAtTime, interpolatedFrameAtTime, type ReplayJoint } from '@/composables/sessionReplayFrames'
 import { REPLAY_CONTENT } from '@/content/sessionReplay'
@@ -71,8 +72,8 @@ const stateText = computed(() => {
   if (state.value === 'unavailable') return REPLAY_CONTENT.unavailable
   return REPLAY_CONTENT.failed
 })
-const expiryDate = computed(() => replay.value
-  ? new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(replay.value.expiresAt)) : '')
+const { dateText } = usePortalDates('Asia/Manila')
+const expiryDate = computed(() => replay.value ? dateText(replay.value.expiresAt) : '')
 const currentFrame = computed(() => replay.value ? interpolatedFrameAtTime(replay.value.frames, currentMs.value) : null)
 const visibleCount = computed(() => currentFrame.value?.joints.filter((point) => point.visibility >= LOW_VISIBILITY).length ?? 0)
 function joint(i: number): ReplayJoint { return currentFrame.value?.joints[i] ?? { x: 0, y: 0, visibility: 0 } }

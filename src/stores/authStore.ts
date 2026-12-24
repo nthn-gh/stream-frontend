@@ -1,6 +1,7 @@
+import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { supabase } from '@/services/supabase'
+import { supabase, verifyCurrentPassword } from '@/services/supabase'
 import { reportStartupProgress } from '@/startup/startupProgress'
 import type { TherapistProfile, TherapistProfileUpdate, User } from '@/types'
 
@@ -139,9 +140,9 @@ export const useAuthStore = defineStore('auth', () => {
       await hydrateTherapistSession(authData.user.id)
 
       return { success: true as const }
-    } catch (err: any) {
+    } catch (err) {
       clearState()
-      error.value = err.message || 'Login failed'
+      error.value = errorMessage(err, 'Login failed')
       return { success: false as const, error: error.value }
     } finally {
       isLoading.value = false
@@ -169,8 +170,8 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       therapistProfile.value = await loadTherapistProfile(user.value.id)
       return therapistProfile.value
-    } catch (err: any) {
-      error.value = err.message || 'Unable to load therapist profile'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to load therapist profile')
       return null
     } finally {
       isLoading.value = false
@@ -223,20 +224,30 @@ export const useAuthStore = defineStore('auth', () => {
         full_name: therapistProfile.value.name,
       }
       return { success: true as const, data: therapistProfile.value }
-    } catch (err: any) {
-      error.value = err.message || 'Unable to update therapist profile'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to update therapist profile')
       return { success: false as const, error: error.value }
     } finally {
       isLoading.value = false
     }
   }
 
-  async function changePassword(_currentPassword: string, newPassword: string) {
+  async function changePassword(currentPassword: string, newPassword: string) {
     isLoading.value = true
     error.value = null
 
     try {
+      const account = user.value
+      if (!account?.email || !currentPassword ||
+          !await verifyCurrentPassword(account.email, currentPassword, account.id)) {
+        throw new Error('Unable to verify your current password.')
+      }
+      const { data, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError || data.session?.user.id !== account.id || user.value?.id !== account.id) {
+        throw new Error('Your session changed. Sign in again.')
+      }
       const { error: passwordError } = await supabase.auth.updateUser({
+        current_password: currentPassword,
         password: newPassword,
       })
 
@@ -245,8 +256,8 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       return { success: true as const }
-    } catch (err: any) {
-      error.value = err.message || 'Unable to update password'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to update password')
       return { success: false as const, error: error.value }
     } finally {
       isLoading.value = false
@@ -271,9 +282,9 @@ export const useAuthStore = defineStore('auth', () => {
 
       await hydrateTherapistSession(session.user.id)
       return true
-    } catch (err: any) {
+    } catch (err) {
       clearState()
-      error.value = err.message || 'Unable to validate session'
+      error.value = errorMessage(err, 'Unable to validate session')
       return false
     } finally {
       isLoading.value = false

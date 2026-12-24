@@ -5,7 +5,7 @@
       :isOpen="showAddPatientModal"
       :therapistId="authStore.therapistProfile?.id || ''"
       @close="showAddPatientModal = false"
-      @patientAdded="handlePatientAdded"
+      @patientAdded="loadDashboard"
     />
 
     <PageHeader title="Dashboard">
@@ -33,7 +33,7 @@
       </StatCard>
       <StatCard
         summary
-        :value="String(stats.sessionsToday)"
+        :value="sessionsLoading ? '…' : sessionError ? '—' : String(sessionsTodayCount)"
         label="Sessions today"
         to="/patients"
         link-text="View patients"
@@ -94,16 +94,20 @@
         </section>
         <section>
           <h2><AppIcon :icon="Activity" size="sm" /> Sessions today</h2>
-          <p v-if="isLoading" role="status">Loading sessions…</p>
-          <p v-else-if="patientStore.error">Unable to load session details.</p>
+          <p v-if="sessionsLoading" role="status">Loading sessions…</p>
+          <div v-else-if="sessionError" role="alert">
+            <p>Unable to load today's sessions.</p>
+            <AppButton variant="secondary" @click="loadDashboard">Retry</AppButton>
+          </div>
           <p v-else-if="!todaySessions.length">No sessions recorded today.</p>
           <RouterLink
             v-for="session in todaySessions"
             :key="session.id"
             class="session-row"
-            :to="'/patients/' + session.id"
+            :to="'/patients/' + session.patientId"
           >
             <span>{{ session.name }}</span>
+            <time :datetime="session.completedAt ?? undefined">{{ timeText(session.completedAt) }}</time>
             <AppIcon :icon="ChevronRight" size="sm" />
           </RouterLink>
         </section>
@@ -117,8 +121,8 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { ref, computed, onMounted } from 'vue'
-import { localDayKey } from '@/composables/sessionRules'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { usePatientStore } from '@/stores/patientStore'
@@ -141,6 +145,8 @@ import {
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AddPatientModal from '@/components/modals/AddPatientModal.vue'
 
+const { shortDateText, timeText } = usePortalDates()
+
 const authStore = useAuthStore()
 const patientStore = usePatientStore()
 const alertStore = useAlertStore()
@@ -150,6 +156,9 @@ const { patients, isLoading } = storeToRefs(patientStore)
 const { alerts, unreadCount } = storeToRefs(alertStore)
 
 const sessionsTodayCount = ref(0)
+const sessionsLoading = ref(true)
+const sessionError = ref(false)
+const todaySessions = ref<{ id: string; patientId: string; name: string; completedAt: string | null }[]>([])
 const showAddPatientModal = ref(false)
 
 const stats = computed(() => {
@@ -158,7 +167,6 @@ const stats = computed(() => {
 
   return {
     totalPatients,
-    sessionsToday: sessionsTodayCount.value,
     pendingReviews,
   }
 })
@@ -181,13 +189,6 @@ const recentAlerts = computed(() => {
     }))
 })
 
-const todaySessions = computed(() => {
-  const today = localDayKey(new Date())
-  return patients.value
-    .filter((p) => p.last_session && localDayKey(new Date(p.last_session)) === today)
-    .slice(0, 4)
-})
-
 const formatTimestamp = (timestamp: string | null) => {
   if (!timestamp) return ''
   const date = new Date(timestamp)
@@ -199,38 +200,62 @@ const formatTimestamp = (timestamp: string | null) => {
   if (diffHours < 1) return 'Just now'
   if (diffHours < 24) return `${diffHours}h ago`
   if (diffDays < 7) return `${diffDays}d ago`
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return shortDateText(date)
 }
 
-const handlePatientAdded = async () => {
-  // Refresh the patient list and alerts after adding a new patient
+// Fetch the total and the four latest rows together so the card and list cannot disagree.
+let dashboardRequest = 0
+async function loadDashboard() {
+  const request = ++dashboardRequest
+  sessionsLoading.value = true
+  sessionError.value = false
+  todaySessions.value = []
+  sessionsTodayCount.value = 0
   await patientStore.fetchPatients()
-  await alertStore.fetchAlerts({ resolved: false })
-}
-
-onMounted(async () => {
-  await patientStore.fetchPatients()
-  await alertStore.fetchAlerts({ resolved: false })
-  // Populates the sidebar's Messages unread badge the same way the line
-  // above populates its Alerts badge -- both stores are Pinia
-  // singletons, so any component reading them (AppSidebar) sees this
-  // once it resolves, without Dashboard needing to render anything
-  // message-related itself.
-  await messageStore.fetchAllThreads()
-
-  const patientIds = patients.value.map((p) => p.id)
-  if (patientIds.length > 0) {
-    const todayStart = new Date()
-    todayStart.setHours(0, 0, 0, 0)
-    const { count } = await supabase
-      .from('sessions')
-      .select('id', { count: 'exact', head: true })
-      .in('patient_id', patientIds)
-      .eq('status', 'completed')
-      .gte('completed_at', todayStart.toISOString())
-    sessionsTodayCount.value = count ?? 0
+  if (request !== dashboardRequest) return
+  if (patientStore.error) {
+    sessionError.value = true
+    sessionsLoading.value = false
+    return
   }
-})
+  void alertStore.fetchAlerts({ resolved: false })
+  void messageStore.fetchAllThreads()
+  try {
+    const names = new Map(patients.value.map(patient => [patient.id, patient.name]))
+    if (!names.size) return
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    const end = new Date(start)
+    end.setDate(end.getDate() + 1)
+    const { data, count, error } = await supabase
+      .from('sessions')
+      .select('id,patient_id,completed_at', { count: 'exact' })
+      .in('patient_id', [...names.keys()])
+      .eq('status', 'completed')
+      .gte('completed_at', start.toISOString())
+      .lt('completed_at', end.toISOString())
+      .order('completed_at', { ascending: false })
+      .limit(4)
+    if (request !== dashboardRequest) return
+    if (error || !data || count == null) {
+      sessionError.value = true
+      return
+    }
+    sessionsTodayCount.value = count
+    todaySessions.value = data.map(row => ({
+      id: row.id,
+      patientId: row.patient_id,
+      completedAt: row.completed_at,
+      name: names.get(row.patient_id) ?? 'Patient',
+    }))
+  } catch {
+    if (request === dashboardRequest) sessionError.value = true
+  } finally {
+    if (request === dashboardRequest) sessionsLoading.value = false
+  }
+}
+
+onMounted(loadDashboard)
 </script>
 
 <style scoped>
@@ -294,6 +319,15 @@ h2 {
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+.session-row {
+  overflow-wrap: anywhere;
+}
+.session-row time {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
 }
 .activity a:hover {
   text-decoration: underline;
