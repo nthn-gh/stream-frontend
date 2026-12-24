@@ -12,7 +12,7 @@
         {{
           created.verified
             ? 'It is verified, so the therapist can see patients as soon as they are assigned.'
-            : 'It is pending: the therapist can sign in but sees no patient data until you verify them on the Therapists tab.'
+            : 'Verification is pending. The therapist can sign in and will gain access to assigned patients after verification.'
         }}
       </p>
 
@@ -43,8 +43,7 @@
       <div :id="warningId" class="adm-banner adm-banner--warning invite-warning">
         <span>
           <strong>This password will not be shown again.</strong> Copy it now and give it to the therapist
-          privately. They sign in with it on the normal sign-in page and should change it under
-          Settings, Security straight away.
+          privately. Ask them to change it in Settings under Security when they first sign in.
         </span>
       </div>
     </div>
@@ -52,8 +51,7 @@
     <!-- Step 1: the form -->
     <form v-else :id="formId" class="invite-form" novalidate @submit.prevent="submit">
       <p class="t-body-sm invite-form__intro">
-        Creates a sign-in account and a therapist profile. You will get a one-time temporary password to
-        pass on.
+        Create an account and profile. You’ll receive a temporary password to share privately.
       </p>
 
       <div class="invite-grid">
@@ -106,18 +104,19 @@
             autocomplete="off"
             :aria-describedby="`${licenseId}-hint`"
           />
-          <p :id="`${licenseId}-hint`" class="invite-hint">Only an administrator can set this. It cannot be edited in the portal later.</p>
+          <p :id="`${licenseId}-hint`" class="invite-hint">Check this number carefully. It cannot be edited here later.</p>
         </div>
       </div>
 
+      <div class="invite-policy">
       <label class="adm-check invite-verify">
         <input v-model="form.verifyNow" type="checkbox" :aria-describedby="`${formId}-verify-hint`" />
         <span>Verify now</span>
       </label>
       <p :id="`${formId}-verify-hint`" class="invite-hint">
-        Tick this only if you have already checked the licence. Otherwise the account starts as pending and
-        has no access to patient data until you verify it.
+        Select only after checking the licence. Pending accounts cannot access patient data.
       </p>
+      </div>
 
       <div v-if="submitError" class="adm-banner adm-banner--error invite-submit-error" role="alert">
         <span>
@@ -295,6 +294,16 @@ onBeforeUnmount(reset)
 </script>
 
 <style scoped>
+.invite-result,
+.invite-form {
+  overflow-wrap: anywhere;
+}
+.invite-policy {
+  margin-top: 20px;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
 .invite-form__intro,
 .invite-result__lead {
   color: var(--text-secondary);
@@ -327,6 +336,9 @@ onBeforeUnmount(reset)
 }
 .invite-input,
 .invite-password__value {
+  width: 100%;
+  height: 44px;
+  border-radius: 11px;
   background: var(--bg-input);
   border-color: var(--border);
   color: var(--text-primary);
@@ -339,8 +351,8 @@ onBeforeUnmount(reset)
   border-color: var(--error);
 }
 .invite-error {
-  font-size: var(--font-size-xs);
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--status-danger-text);
 }
 /* --status-danger-text is tuned for its own tinted background; on the dark card use the lighter --error. */
@@ -349,14 +361,13 @@ onBeforeUnmount(reset)
   color: var(--error);
 }
 .invite-hint {
-  font-size: var(--font-size-xs);
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--text-muted);
 }
 
 .invite-verify {
-  margin-top: var(--spacing-4);
-  font-weight: var(--weight-medium);
+  font-weight: 600;
 }
 .invite-submit-error {
   margin-top: var(--spacing-4);

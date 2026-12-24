@@ -1,17 +1,20 @@
 <template>
-  <div :aria-busy="store.usersLoading">
+  <div class="adm-records adm-therapists" :aria-busy="store.usersLoading">
     <div class="adm-toolbar">
       <div class="adm-toolbar__filters">
         <div class="adm-field adm-field--grow">
           <label :for="searchId" class="adm-field__label">Search therapists</label>
-          <input
-            :id="searchId"
-            v-model="search"
-            type="search"
-            class="sl-input adm-input"
-            placeholder="Name, email or clinic"
-            autocomplete="off"
-          />
+          <div class="adm-search">
+            <AppIcon :icon="Search" size="sm" />
+            <input
+              :id="searchId"
+              v-model="search"
+              type="search"
+              class="sl-input adm-input"
+              placeholder="Name, email or clinic"
+              autocomplete="off"
+            />
+          </div>
         </div>
         <div class="adm-field">
           <label :for="statusId" class="adm-field__label">Status</label>
@@ -24,8 +27,8 @@
           </select>
         </div>
       </div>
-      <AppButton variant="secondary" size="small" :loading="store.usersLoading" @click="store.loadUsers()">
-        Refresh
+      <AppButton variant="secondary" :loading="store.usersLoading" @click="store.loadUsers()">
+        <AppIcon v-if="!store.usersLoading" :icon="RefreshCw" size="sm" /> Refresh
       </AppButton>
     </div>
 
@@ -71,22 +74,22 @@
 
         <AppTable :columns="COLUMNS" caption="Therapists">
           <tr v-for="row in filtered" :key="row.userId" :aria-busy="busyId === row.profileId">
-            <th scope="row">
+            <th :data-label="COLUMNS[0]!.label" scope="row">
               <div class="adm-person">
-                <AppAvatar :name="row.name" size="sm" aria-hidden="true" />
+                <AppAvatar :name="row.name" size="sm" color="var(--primary-light)" aria-hidden="true" />
                 <div>
                   <div class="adm-person__name">{{ row.name }}</div>
                   <div class="adm-sub">{{ row.email }}</div>
                 </div>
               </div>
             </th>
-            <td>
+            <td :data-label="COLUMNS[1]!.label">
               <div>{{ row.clinicName || '—' }}</div>
               <div class="adm-sub">
                 {{ row.licenseNumber ? `Licence ${row.licenseNumber}` : 'No licence number on file' }}
               </div>
             </td>
-            <td>
+            <td :data-label="COLUMNS[2]!.label">
               <div class="adm-badges">
                 <AppBadge :variant="verificationBadge(row.verification).variant">
                   {{ verificationBadge(row.verification).label }}
@@ -96,11 +99,11 @@
                 <AppBadge v-else variant="neutral">Account unknown</AppBadge>
               </div>
             </td>
-            <td class="adm-nowrap">{{ row.lastSignInAt ? formatDateTime(row.lastSignInAt) : 'Never' }}</td>
-            <td>
+            <td :data-label="COLUMNS[3]!.label" class="adm-date">{{ row.lastSignInAt ? formatDateTime(row.lastSignInAt) : 'Never' }}</td>
+            <td :data-label="COLUMNS[4]!.label">
               <p v-if="!row.profileId" class="adm-sub">No therapist profile</p>
               <p v-else-if="isSelf(row)" class="adm-sub">This is your own account</p>
-              <div v-else class="adm-actions therapist-actions">
+              <div v-else class="adm-actions">
                 <AppButton
                   v-if="row.verification !== 'verified'"
                   variant="primary"
@@ -133,6 +136,7 @@
                 </AppButton>
                 <AppButton
                   v-if="row.isActive !== false"
+                  class="adm-deactivate"
                   variant="secondary"
                   size="small"
                   :disabled="busyId !== null"
@@ -198,7 +202,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { SearchX, ShieldCheck } from 'lucide-vue-next'
+import { RefreshCw, Search, SearchX, ShieldCheck } from 'lucide-vue-next'
 import { useAdminStore } from '@/stores/adminStore'
 import type { TherapistRow } from '@/stores/adminStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -219,11 +223,11 @@ type DialogKind = 'reject' | 'deactivate' | 'pending'
 const STATUS_FILTERS: StatusFilter[] = ['all', 'pending', 'verified', 'rejected', 'deactivated']
 
 const COLUMNS = [
-  { key: 'therapist', label: 'Therapist' },
-  { key: 'clinic', label: 'Clinic and licence' },
-  { key: 'status', label: 'Status' },
-  { key: 'lastSignIn', label: 'Last sign-in' },
-  { key: 'actions', label: 'Actions' },
+  { key: 'therapist', label: 'Therapist', width: '26%' },
+  { key: 'clinic', label: 'Clinic and licence', width: '17%' },
+  { key: 'status', label: 'Status', width: '15%' },
+  { key: 'lastSignIn', label: 'Last sign-in', width: '13%' },
+  { key: 'actions', label: 'Actions', width: '29%' },
 ]
 
 const route = useRoute()
@@ -252,9 +256,10 @@ const dialog = reactive({
 watch(
   () => route.query.status,
   (status) => {
-    if (route.query.tab !== 'therapists') return
+    if (route.query.tab !== 'therapists' || typeof status !== 'string') return
+    search.value = ''
     statusFilter.value =
-      typeof status === 'string' && (STATUS_FILTERS as string[]).includes(status) ? (status as StatusFilter) : 'all'
+      (STATUS_FILTERS as string[]).includes(status) ? (status as StatusFilter) : 'all'
   },
   { immediate: true },
 )
@@ -401,10 +406,3 @@ onMounted(() => {
   if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
 })
 </script>
-
-<style scoped>
-/* Wide enough for two small buttons per line, so a row's three actions take two lines, not three. */
-.therapist-actions {
-  min-width: 232px;
-}
-</style>

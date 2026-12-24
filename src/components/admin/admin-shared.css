@@ -1,33 +1,10 @@
 /* Layout pieces shared by the Administration tabs (prefix adm-). Spacing is on the 8px grid
    (--spacing-*), colours are the themed tokens from main.css so light and dark both work. */
 
-.adm-section + .adm-section {
-  margin-top: var(--spacing-8);
-}
-.adm-section__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-2) var(--spacing-4);
-  margin-bottom: var(--spacing-4);
-}
-.adm-section__title {
-  font-size: 20px;
-  line-height: 30px;
-  font-weight: var(--weight-semibold);
-  color: var(--text-primary);
-}
 .adm-note {
   font-size: var(--font-size-sm);
   line-height: 24px;
   color: var(--text-secondary);
-}
-
-.adm-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));
-  gap: var(--spacing-6);
 }
 
 /* ---- toolbar above a table: filters on the left, actions on the right */
@@ -36,6 +13,11 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
+  padding: 18px 20px;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   gap: var(--spacing-4);
   margin-bottom: var(--spacing-4);
 }
@@ -50,21 +32,21 @@
 .adm-field {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
+  gap: 6px;
   min-width: 0;
 }
 .adm-field--grow {
   flex: 1 1 240px;
-  max-width: 400px;
+  max-width: 510px;
 }
 .adm-field__label {
   font-size: var(--font-size-sm);
   line-height: 24px;
-  font-weight: var(--weight-medium);
+  font-weight: 600;
   color: var(--text-primary);
 }
 .adm-input {
-  height: 40px;
+  height: 44px;
   padding: 0 var(--spacing-3);
   font-size: var(--font-size-sm);
   border-radius: var(--radius-md);
@@ -76,21 +58,22 @@
   background: var(--bg-card);
 }
 .adm-select {
-  min-width: 176px;
+  min-width: 0;
+  width: 100%;
   border-color: var(--border);
 }
 .adm-check {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-2);
-  min-height: 40px;
+  min-height: 44px;
   font-size: var(--font-size-sm);
   color: var(--text-primary);
   cursor: pointer;
 }
 .adm-check input {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--color-primary-solid);
 }
 
@@ -136,7 +119,7 @@
   gap: var(--spacing-2);
   padding: var(--spacing-12) var(--spacing-6);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   text-align: center;
 }
@@ -165,7 +148,7 @@
   gap: var(--spacing-3);
   padding: var(--spacing-6);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
 }
 .adm-loading .sl-skeleton {
@@ -180,26 +163,29 @@
   min-width: 0;
 }
 .adm-person__name {
+  font-size: 15px;
   font-weight: var(--weight-semibold);
   color: var(--text-primary);
 }
 .adm-sub {
-  font-size: var(--font-size-xs);
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 .adm-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-1);
+  gap: 6px;
 }
 .adm-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-2);
+  gap: 4px;
+  align-items: center;
 }
-.adm-nowrap {
-  white-space: nowrap;
+.adm-date {
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- pagination */
@@ -217,10 +203,216 @@
   display: flex;
   gap: var(--spacing-2);
 }
-@media (max-width: 1180px) {
-  .adm-input,.adm-select,.adm-check { min-height: 44px; }
+.admin-page .app-button,
+.admin-page .adm-select,
+.admin-page .adm-input {
+  border-radius: 11px;
+  min-height: 44px;
+  height: auto;
 }
-@media (max-width: 767px) {
-  .adm-field--grow { max-width: none; }
-  .adm-toolbar__filters { flex-basis: 100%; }
+.admin-page .adm-input,
+.admin-page .adm-select {
+  height: 44px;
+  font-size: 14px;
+}
+
+.adm-toolbar .adm-select {
+  min-width: 210px;
+}
+.adm-search {
+  position: relative;
+}
+.adm-search .app-icon {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.adm-search input.adm-input {
+  padding-left: 40px;
+  width: 100%;
+}
+.adm-search input::placeholder {
+  color: var(--text-muted);
+}
+.adm-records .app-table {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.adm-records .sl-data-table {
+  table-layout: fixed;
+  min-width: 0;
+}
+.adm-records .sl-data-table thead th {
+  height: 48px;
+  font-size: 13px;
+  padding: 0 12px;
+  white-space: normal;
+}
+.adm-records .sl-data-table tbody tr > * {
+  padding: 18px 12px;
+  height: auto;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.adm-records .sl-data-table tr > :first-child {
+  padding-left: 20px;
+}
+.adm-records .sl-data-table tr > :last-child {
+  padding-right: 20px;
+}
+.adm-records .sl-data-table tbody tr:hover {
+  background: color-mix(in srgb, var(--primary) 3%, var(--bg-card));
+}
+.adm-records .adm-person > div {
+  min-width: 0;
+}
+.adm-records .adm-person .sl-avatar {
+  color: var(--primary-text);
+  flex: none;
+}
+
+.adm-records [class*='app-badge--'] {
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.4;
+  max-width: 100%;
+  padding: 4px 8px;
+}
+
+.adm-actions .app-button {
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 9px;
+  min-height: 38px;
+}
+.adm-actions .app-button--secondary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary-text);
+}
+.adm-actions .app-button.adm-deactivate {
+  color: var(--status-danger-text);
+}
+.adm-actions .app-button--secondary:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+.adm-records .adm-select {
+  text-overflow: ellipsis;
+}
+.adm-ineligible {
+  margin-top: 6px;
+  color: var(--status-warning-text);
+}
+@media (max-width: 1180px) {
+  .adm-actions .app-button {
+    min-height: 44px;
+  }
+}
+/* Keep a single set of controls and column headings for both layouts. */
+@container admin (max-width:960px) {
+  .adm-records .sl-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .adm-records .sl-data-table,
+  .adm-records .sl-data-table tbody {
+    display: block;
+  }
+  .adm-records .sl-data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 20px;
+    align-items: start;
+    padding: 20px;
+  }
+  .adm-records .sl-data-table tbody tr + tr {
+    border-top: 1px solid var(--border);
+  }
+  .adm-records .sl-data-table tbody tr > :is(td, th) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .adm-records td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 500;
+    font-size: 13px;
+    margin-bottom: 5px;
+    color: var(--text-muted);
+  }
+  .adm-records th[scope='row'],
+  .adm-therapists td:last-child {
+    grid-column: 1/-1;
+  }
+  .adm-therapists td:last-child::before {
+    display: none;
+  }
+  .adm-therapists .adm-actions {
+    gap: 10px;
+  }
+  .adm-therapists .adm-actions .app-button {
+    padding-inline: 14px;
+    border: 1px solid var(--border);
+  }
+  .adm-patients td:last-child,
+  .adm-audit td:last-child {
+    grid-column: span 2;
+  }
+}
+@container admin (max-width:700px) {
+  .adm-toolbar {
+    padding: 16px;
+    gap: 12px;
+  }
+  .adm-toolbar__filters {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .adm-toolbar .adm-select {
+    min-width: 0;
+  }
+  .adm-field--grow {
+    max-width: none;
+  }
+  .adm-toolbar .app-button {
+    flex: auto;
+  }
+  .adm-records .sl-data-table tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 18px 16px;
+    gap: 14px;
+  }
+  .adm-audit .sl-data-table td:last-child,
+  .adm-patients .sl-data-table td:last-child {
+    grid-column: 1/-1;
+  }
+  .adm-therapists .sl-data-table td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+}
+@container admin (max-width:450px) {
+  .adm-therapists .adm-actions {
+    gap: 6px;
+  }
+  .adm-therapists .adm-actions .app-button {
+    flex: auto;
+    padding-inline: 8px;
+  }
+  .adm-audit .sl-data-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .adm-toolbar .app-button {
+    width: 100%;
+  }
 }

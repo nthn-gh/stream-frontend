@@ -1,25 +1,28 @@
 <template>
-  <div :aria-busy="store.patientsLoading">
+  <div class="adm-records adm-patients" :aria-busy="store.patientsLoading">
     <div class="adm-toolbar">
       <div class="adm-toolbar__filters">
         <div class="adm-field adm-field--grow">
           <label :for="searchId" class="adm-field__label">Search patients</label>
-          <input
-            :id="searchId"
-            v-model="search"
-            type="search"
-            class="sl-input adm-input"
-            placeholder="Patient or therapist name"
-            autocomplete="off"
-          />
+          <div class="adm-search">
+            <AppIcon :icon="Search" size="sm" />
+            <input
+              :id="searchId"
+              v-model="search"
+              type="search"
+              class="sl-input adm-input"
+              placeholder="Patient or therapist name"
+              autocomplete="off"
+            />
+          </div>
         </div>
         <label class="adm-check">
           <input v-model="unassignedOnly" type="checkbox" />
           <span>Unassigned only</span>
         </label>
       </div>
-      <AppButton variant="secondary" size="small" :loading="store.patientsLoading || store.usersLoading" @click="refresh">
-        Refresh
+      <AppButton variant="secondary" :loading="store.patientsLoading || store.usersLoading" @click="refresh">
+        <AppIcon v-if="!(store.patientsLoading || store.usersLoading)" :icon="RefreshCw" size="sm" /> Refresh
       </AppButton>
     </div>
 
@@ -80,20 +83,24 @@
 
         <AppTable :columns="COLUMNS" caption="Patients and their assigned therapists">
           <tr v-for="patient in paged" :key="patient.id" :aria-busy="busyId === patient.id">
-            <th scope="row">
-              <span class="adm-person__name">{{ patient.name }}</span>
+            <th :data-label="COLUMNS[0]!.label" scope="row">
+              <div class="adm-person">
+                <AppAvatar :name="patient.name" size="sm" color="var(--primary-light)" aria-hidden="true" />
+                <span class="adm-person__name">{{ patient.name }}</span>
+              </div>
             </th>
-            <td>
+            <td :data-label="COLUMNS[1]!.label">
               <AppBadge :variant="statusBadge(patient.status).variant">{{ statusBadge(patient.status).label }}</AppBadge>
             </td>
-            <td>{{ patient.has_account ? 'Yes' : 'Not yet' }}</td>
-            <td class="adm-nowrap">{{ formatDate(patient.enrolled_date) }}</td>
-            <td class="adm-nowrap">{{ patient.last_session ? formatDate(patient.last_session) : 'None' }}</td>
-            <td>
+            <td :data-label="COLUMNS[2]!.label">{{ patient.has_account ? 'Linked' : 'Not yet' }}</td>
+            <td :data-label="COLUMNS[3]!.label" class="adm-date">{{ formatDate(patient.enrolled_date) }}</td>
+            <td :data-label="COLUMNS[4]!.label" class="adm-date">{{ patient.last_session ? formatDate(patient.last_session) : 'None' }}</td>
+            <td :data-label="COLUMNS[5]!.label">
               <label :for="`${selectIdPrefix}-${patient.id}`" class="sr-only">Therapist for {{ patient.name }}</label>
               <select
                 :id="`${selectIdPrefix}-${patient.id}`"
                 class="sl-select sl-select-md adm-select patient-select"
+                :title="patient.therapist_id ? therapistName(patient.therapist_id, patient.therapist_name) : 'Unassigned'"
                 :value="patient.therapist_id ?? ''"
                 :disabled="busyId !== null || !store.usersLoaded"
                 @change="handleSelect(patient, $event)"
@@ -107,6 +114,9 @@
                   {{ therapist.name }}
                 </option>
               </select>
+              <p v-if="patient.therapist_id && store.usersLoaded && !store.usersError && !isAssignable(patient.therapist_id)" class="adm-sub adm-ineligible">
+                Current therapist is inactive or unverified.
+              </p>
             </td>
           </tr>
         </AppTable>
@@ -164,10 +174,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { SearchX, Users } from 'lucide-vue-next'
+import { RefreshCw, Search, SearchX, Users } from 'lucide-vue-next'
 import { useAdminStore } from '@/stores/adminStore'
 import { useToast } from '@/composables/useToast'
 import type { AdminPatientRow } from '@/services/adminApi'
+import AppAvatar from '@/components/shared/AppAvatar.vue'
 import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import AppConfirmDialog from '@/components/shared/AppConfirmDialog.vue'
@@ -178,12 +189,12 @@ import { formatDate } from './format'
 
 // Only what admin_list_patients() returns: no clinical fields and no email, by design.
 const COLUMNS = [
-  { key: 'patient', label: 'Patient' },
-  { key: 'status', label: 'Status' },
-  { key: 'account', label: 'App account' },
-  { key: 'enrolled', label: 'Enrolled' },
-  { key: 'lastSession', label: 'Last session' },
-  { key: 'therapist', label: 'Therapist' },
+  { key: 'patient', label: 'Patient', width: '21%' },
+  { key: 'status', label: 'Status', width: '13%' },
+  { key: 'account', label: 'App account', width: '13%' },
+  { key: 'enrolled', label: 'Enrolled', width: '13%' },
+  { key: 'lastSession', label: 'Last session', width: '14%' },
+  { key: 'therapist', label: 'Therapist', width: '26%' },
 ]
 const PAGE_SIZE = 25
 
@@ -217,7 +228,10 @@ const dialog = reactive({
 watch(
   () => route.query.unassigned,
   (value) => {
-    if (route.query.tab === 'patients') unassignedOnly.value = value === '1'
+    if (route.query.tab !== 'patients' || typeof value !== 'string') return
+    search.value = ''
+    unassignedOnly.value = value === '1'
+    page.value = 1
   },
   { immediate: true },
 )
@@ -336,11 +350,3 @@ onMounted(() => {
   if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
 })
 </script>
-
-<style scoped>
-.patient-select {
-  width: 100%;
-  min-width: 208px;
-  max-width: 280px;
-}
-</style>

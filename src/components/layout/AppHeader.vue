@@ -1,5 +1,5 @@
 <template>
-  <header class="app-header" :class="{ clinical: showTherapistTools }">
+  <header class="app-header" :class="{ clinical: showPortalHeader }">
     <button
       ref="menuButton"
       class="icon-btn menu-btn"
@@ -12,7 +12,7 @@
       <AppIcon :icon="Menu" size="lg" />
     </button>
     <button
-      v-if="showTherapistTools"
+      v-if="showPortalHeader"
       class="icon-btn collapse-btn"
       type="button"
       aria-controls="app-sidebar"
@@ -24,9 +24,14 @@
       <AppIcon :icon="collapsed ? PanelLeftOpen : PanelLeftClose" />
     </button>
     <span class="mobile-brand"
-      ><img v-if="showTherapistTools" :src="logoMark" alt="" width="32" height="32" />STREAM</span
+      ><img v-if="showPortalHeader" :src="logoMark" alt="" width="32" height="32" />STREAM</span
     >
     <div class="header-center">
+      <div v-if="isAdmin" class="admin-context">
+        <span>Admin Portal</span>
+        <AppIcon :icon="ChevronRight" size="sm" />
+        <strong>{{ $route.path === '/settings' ? 'Settings' : adminSection }}</strong>
+      </div>
       <!-- Patient search and alerts are therapist tools: admins and therapists who are not yet
            verified and active have no patient pages to send them to. -->
       <button
@@ -66,7 +71,7 @@
     </div>
     <div class="header-right">
       <div class="header-clock">
-        <AppIcon v-if="showTherapistTools" :icon="CalendarDays" size="sm" class="calendar-icon" />
+        <AppIcon v-if="showPortalHeader" :icon="CalendarDays" size="sm" class="calendar-icon" />
         <div class="header-date">{{ today }}</div>
         <div class="header-time">{{ currentTime }}</div>
       </div>
@@ -85,15 +90,18 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useAlertStore } from '@/stores/alertStore'
 import { storeToRefs } from 'pinia'
 import logoMark from '@/assets/brand/stream-mark.png'
-import { Bell, CalendarDays, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-vue-next'
+import { Bell, CalendarDays, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import { getAdminSection } from '@/components/admin/sections'
 
 const router = useRouter()
+const route = useRoute()
+const adminSection = computed(() => getAdminSection(route.query.tab).label)
 defineProps<{ drawerOpen: boolean; collapsed: boolean }>()
 defineEmits<{ 'toggle-drawer': []; 'toggle-compact': [] }>()
 const menuButton = ref<HTMLButtonElement | null>(null)
@@ -109,6 +117,7 @@ async function openMobileSearch() {
 const authStore = useAuthStore()
 const alertStore = useAlertStore()
 const { isAdmin, therapistAccess } = storeToRefs(authStore)
+const showPortalHeader = computed(() => isAdmin.value || therapistAccess.value === 'active')
 const showTherapistTools = computed(() => !isAdmin.value && therapistAccess.value === 'active')
 const { unreadCount } = storeToRefs(alertStore)
 
@@ -328,6 +337,17 @@ onBeforeUnmount(() => {
   }
 }
 
+.admin-context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+.admin-context strong { font-weight: 600; color: var(--text-primary); }
+@media (max-width: 767px) {
+  .admin-context { display: none; }
+}
 .clinical {
   gap: 14px;
   background: color-mix(in srgb, var(--bg-card) 93%, transparent);

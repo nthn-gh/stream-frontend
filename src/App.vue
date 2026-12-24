@@ -9,14 +9,14 @@ import { useTheme } from './composables/useTheme'
 
 const route = useRoute()
 const auth = useAuthStore()
-const therapist = computed(() => !auth.isAdmin && auth.therapistAccess === 'active')
+const portal = computed(() => auth.isAdmin || auth.therapistAccess === 'active')
 const compact = ref(false)
 const { initTheme } = useTheme()
 const drawerOpen = ref(false)
 const header = ref<InstanceType<typeof AppHeader> | null>(null)
 const sidebar = ref<InstanceType<typeof AppSidebar> | null>(null)
 const mobileLayout = ref(false)
-const collapsed = computed(() => therapist.value && compact.value && !mobileLayout.value)
+const collapsed = computed(() => portal.value && compact.value && !mobileLayout.value)
 let layoutQuery: MediaQueryList | null = null
 
 function syncLayout() {
@@ -51,6 +51,15 @@ const showLayout = computed(() => {
   )
 })
 
+const defaultTitle = document.title
+watch(
+  () => showLayout.value && auth.isAdmin,
+  (admin) => {
+    document.title = admin ? 'STREAM Admin Portal' : defaultTitle
+  },
+  { immediate: true },
+)
+
 // Initialize theme on app mount
 onMounted(() => {
   initTheme()
@@ -68,7 +77,7 @@ onBeforeUnmount(() => {
   <div
     v-if="showLayout"
     class="app-shell"
-    :class="{ 'therapist-shell': therapist, 'is-compact': collapsed }"
+    :class="{ 'portal-shell': portal, 'is-compact': collapsed }"
   >
     <div
       v-if="drawerOpen && mobileLayout"
@@ -106,7 +115,7 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   background: var(--bg-app);
 }
-.therapist-shell {
+.portal-shell {
   --sidebar-width: 254px;
   --header-height: 72px;
   --portal-width: 1540px;
@@ -114,10 +123,10 @@ onBeforeUnmount(() => {
   --shadow-card: 0 2px 5px rgb(14 56 82 / 4%);
   --radius-lg: 15px;
 }
-.therapist-shell.is-compact {
+.portal-shell.is-compact {
   --sidebar-width: 80px;
 }
-.therapist-shell .app-main {
+.portal-shell .app-main {
   background:
     linear-gradient(to bottom, transparent 0, var(--bg-app) 100%) top / 100% 260px no-repeat,
     linear-gradient(
@@ -127,16 +136,16 @@ onBeforeUnmount(() => {
       )
       top / 100% 260px no-repeat;
 }
-.therapist-shell .app-content :deep(.app-card) {
+.portal-shell .app-content :deep(.app-card) {
   border-radius: var(--radius-lg);
 }
-.therapist-shell .app-content :deep(.page-header) {
+.portal-shell .app-content :deep(.page-header) {
   align-items: center;
 }
-.therapist-shell .app-content :deep(.page-header__actions .app-button) {
+.portal-shell .app-content :deep(.page-header__actions .app-button) {
   border-radius: 11px;
 }
-.therapist-shell .app-content :deep(.portal-tabs) {
+.portal-shell .app-content :deep(.portal-tabs) {
   gap: 4px;
   padding: 5px;
   background: var(--bg-card);
@@ -144,19 +153,19 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }
-.therapist-shell .app-content :deep(.portal-tabs button) {
+.portal-shell .app-content :deep(.portal-tabs button) {
   padding: 0 var(--spacing-4);
   border: 0;
   border-radius: 10px;
 }
-.therapist-shell .app-content :deep(.portal-tabs button[aria-pressed='true']) {
+.portal-shell .app-content :deep(.portal-tabs button[aria-pressed='true']) {
   background: var(--primary-light);
 }
 @media (max-width: 767px) {
-  .therapist-shell {
+  .portal-shell {
     --header-height: 64px;
   }
-  .therapist-shell .app-content :deep(.portal-tabs button) {
+  .portal-shell .app-content :deep(.portal-tabs button) {
     flex: auto;
     padding-inline: 8px;
   }
