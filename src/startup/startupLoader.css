@@ -1,0 +1,102 @@
+/* This small entry stylesheet paints independently of the portal and its fonts. */
+html.stream-starting,
+html.stream-starting body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.stream-starting body > :not(stream-startup):not(#app):not(noscript) {
+  visibility: hidden;
+}
+.stream-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  /* Opaque by default, including during protected route and session resolution. */
+  background-color: #f5fafd;
+  background-image:
+    radial-gradient(ellipse 36% 48% at 41% 43%, rgb(39 164 224 / 9%), transparent),
+    radial-gradient(ellipse 34% 46% at 59% 57%, rgb(26 168 155 / 8%), transparent);
+  transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stream-loading-overlay.is-public {
+  background-color: rgb(245 250 253 / 94%);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .stream-loading-overlay.is-public {
+    background-color: rgb(245 250 253 / 68%);
+    -webkit-backdrop-filter: blur(24px) saturate(135%);
+    backdrop-filter: blur(24px) saturate(135%);
+  }
+}
+/* Only public, non-personal artwork is available before the login view mounts. */
+.stream-starting #app[data-login-art]:empty {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 30%, #eef9fc 74%),
+    url('../assets/brand/reach.webp') 45% 12% / cover;
+}
+.stream-loading-logo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: clamp(140px, 16vw, 210px);
+}
+.stream-loading-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stream-loading-overlay.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+.stream-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-loading-overlay {
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .stream-loading-overlay.is-public {
+    background-color: #f5fafd;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.stream-recovery {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  background: #f5fafd;
+  color: #102b42;
+}
+.stream-recovery h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.stream-recovery button {
+  cursor: pointer;
+  padding: 0.75rem 2rem;
+  border: 0;
+  border-radius: 0.65rem;
+  color: white;
+  background: #0a79ad;
+}

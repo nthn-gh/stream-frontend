@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { trackInitialData } from '@/startup/initialData'
 import { computed, onMounted } from 'vue'
 import {
   ArrowRight,
@@ -257,7 +258,7 @@ const measures = computed(() => {
   ]
 })
 onMounted(() => {
-  void store.loadOverview()
+  void trackInitialData(store.loadOverview())
 })
 </script>
 

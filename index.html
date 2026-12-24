@@ -1,15 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="stream-starting">
   <head>
     <meta charset="UTF-8">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <noscript><style>stream-startup.stream-loading-overlay { display: none; }</style></noscript>
     <title>STREAM Portal</title>
+    <link rel="stylesheet" href="/src/startup/startupLoader.css">
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" inert aria-busy="true"></div>
+    <!-- A single document-level instance, present even before Vue downloads. -->
+    <stream-startup class="stream-loading-overlay" role="status" aria-live="polite" aria-atomic="true">
+      <span class="stream-announcement">Loading STREAM</span>
+      <picture class="stream-loading-logo" aria-hidden="true">
+        <source media="(prefers-reduced-motion: reduce)" srcset="/src/components/loader/assets/stream-still.svg?inline">
+        <img src="/src/components/loader/assets/stream-loader.svg?inline" width="180" height="180" alt="" fetchpriority="high">
+      </picture>
+    </stream-startup>
+    <template id="startup-error">
+      <main class="stream-recovery" role="alert">
+        <h1>STREAM couldn't open</h1>
+        <p>Check your connection and try again.</p>
+        <button type="button">Retry</button>
+      </main>
+    </template>
+    <noscript>Enable JavaScript to open STREAM.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

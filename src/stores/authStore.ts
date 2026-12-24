@@ -2,7 +2,6 @@ import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { supabase, verifyCurrentPassword } from '@/services/supabase'
-import { reportStartupProgress } from '@/startup/startupProgress'
 import type { TherapistProfile, TherapistProfileUpdate, User } from '@/types'
 
 // The therapist_profiles columns a therapist may update on their own row (the database grants
@@ -105,7 +104,6 @@ export const useAuthStore = defineStore('auth', () => {
   async function hydrateTherapistSession(userId: string) {
     const userData = await loadTherapistUser(userId)
     user.value = userData
-    reportStartupProgress(65)
 
     if (userData.role === 'therapist') {
       // A pending, rejected or deactivated therapist still signs in: the database returns no
@@ -114,7 +112,6 @@ export const useAuthStore = defineStore('auth', () => {
     } else {
       therapistProfile.value = null
     }
-    reportStartupProgress(90)
 
     return { user: userData, profile: therapistProfile.value }
   }
@@ -272,8 +269,6 @@ export const useAuthStore = defineStore('auth', () => {
       const {
         data: { session },
       } = await supabase.auth.getSession()
-
-      reportStartupProgress(35)
 
       if (!session?.user?.id) {
         clearState()

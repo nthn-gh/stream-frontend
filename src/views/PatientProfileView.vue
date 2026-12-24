@@ -280,6 +280,7 @@
 </template>
 
 <script setup lang="ts">
+import { onInitialLoad } from '@/startup/initialData'
 import { usePortalDates } from '@/composables/usePortalDates'
 import { Bar, Line } from 'vue-chartjs'
 import {
@@ -293,7 +294,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, useTemplateRef } from 'vue'
 import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
 import {
   buildTargetLookup,
@@ -753,7 +754,7 @@ async function loadPatientDetail() {
   }
 }
 
-onMounted(async () => {
+onInitialLoad(async () => {
   await loadPatientDetail()
 })
 </script>

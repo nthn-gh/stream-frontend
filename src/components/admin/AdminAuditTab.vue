@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { trackInitialData } from '@/startup/initialData'
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { RefreshCw, ScrollText } from 'lucide-vue-next'
 import { AUDIT_ACTIONS, fetchAuditLog, toAdminApiError } from '@/services/adminApi'
@@ -258,7 +259,7 @@ watch(actionFilter, () => {
 watch([() => props.active, () => props.invites], ([active]) => {
   if (active) {
     page.value = 1
-    void load()
+    void trackInitialData(load())
   }
 }, { immediate: true })
 

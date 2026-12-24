@@ -136,8 +136,9 @@
 </template>
 
 <script setup lang="ts">
+import { onInitialLoad } from '@/startup/initialData'
 import { usePortalDates } from '@/composables/usePortalDates'
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, computed, onBeforeUnmount, nextTick, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ArrowDown, ArrowLeft, Check, ListFilter, MessagesSquare, Search, Send, UserRound } from 'lucide-vue-next'
 import AppButton from '@/components/shared/AppButton.vue'
@@ -296,7 +297,7 @@ watch(threadScroll, (el, _, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
-onMounted(async () => {
+onInitialLoad(async () => {
   await patientStore.fetchPatients()
   await messageStore.fetchAllThreads()
   initialLoading.value = false

@@ -299,8 +299,9 @@
 </template>
 
 <script setup lang="ts">
+import { onInitialLoad } from '@/startup/initialData'
 import { usePortalDates } from '@/composables/usePortalDates'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Search, X, Check } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
@@ -590,7 +591,7 @@ function resetForm() {
   exerciseStore.clearPlan()
 }
 
-onMounted(async () => {
+onInitialLoad(async () => {
   planForm.startDate = isoDate(new Date())
   planForm.endDate = isoDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))
   await initialize()

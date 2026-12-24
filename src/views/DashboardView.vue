@@ -121,8 +121,9 @@
 </template>
 
 <script setup lang="ts">
+import { onInitialLoad, trackInitialData } from '@/startup/initialData'
 import { usePortalDates } from '@/composables/usePortalDates'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { usePatientStore } from '@/stores/patientStore'
@@ -218,8 +219,8 @@ async function loadDashboard() {
     sessionsLoading.value = false
     return
   }
-  void alertStore.fetchAlerts({ resolved: false })
-  void messageStore.fetchAllThreads()
+  void trackInitialData(alertStore.fetchAlerts({ resolved: false }))
+  void trackInitialData(messageStore.fetchAllThreads())
   try {
     const names = new Map(patients.value.map(patient => [patient.id, patient.name]))
     if (!names.size) return
@@ -255,7 +256,7 @@ async function loadDashboard() {
   }
 }
 
-onMounted(loadDashboard)
+onInitialLoad(loadDashboard)
 </script>
 
 <style scoped>

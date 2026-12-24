@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, START_LOCATION } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 
 const router = createRouter({
@@ -88,14 +88,22 @@ const router = createRouter({
 //                    because the therapist pages are empty for an account with no therapist profile)
 //   allowRestricted  open to a therapist who is pending, rejected or deactivated
 // This is navigation, not security: the database checks every read and write again.
-router.beforeEach(async (to) => {
+// Redirects during first navigation share a single session restoration.
+let restoration: Promise<boolean> | undefined
+router.beforeEach(async (to, from) => {
   const authStore = useAuthStore()
+
+  const initial = from === START_LOCATION
+  if (initial) {
+    restoration ??= authStore.checkAuth()
+    await restoration
+  }
 
   const requiresAuth = to.meta.requiresAuth !== false
   const requiresAdmin = to.meta.requiresAdmin === true
 
   if (requiresAuth) {
-    const isAuth = authStore.isAuthenticated || await authStore.checkAuth()
+    const isAuth = authStore.isAuthenticated || (!initial && await authStore.checkAuth())
 
     if (!isAuth) {
       return '/login'

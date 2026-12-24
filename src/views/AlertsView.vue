@@ -94,8 +94,9 @@
 </template>
 
 <script setup lang="ts">
+import { onInitialLoad } from '@/startup/initialData'
 import { usePortalDates } from '@/composables/usePortalDates'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { AlertCircle, AlertTriangle, ArrowRight, Check, CheckCircle, Info, ListFilter } from 'lucide-vue-next'
@@ -167,7 +168,7 @@ async function loadAlerts() {
   alertStore.subscribeRealtime()
 }
 
-onMounted(loadAlerts)
+onInitialLoad(loadAlerts)
 onBeforeUnmount(() => alertStore.unsubscribeRealtime())
 </script>
 

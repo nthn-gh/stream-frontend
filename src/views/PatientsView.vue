@@ -29,7 +29,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onInitialLoad } from '@/startup/initialData'
+import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ClipboardCheck, UserPlus } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
@@ -52,5 +53,5 @@ async function handlePatientAdded() {
   directory.value?.firstPage()
 }
 
-onMounted(() => patientStore.fetchPatients())
+onInitialLoad(() => patientStore.fetchPatients())
 </script>

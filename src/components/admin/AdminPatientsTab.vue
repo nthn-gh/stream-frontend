@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { trackInitialData } from '@/startup/initialData'
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { RefreshCw, Search, SearchX, Users } from 'lucide-vue-next'
@@ -346,7 +347,7 @@ async function confirmAssignment() {
 }
 
 onMounted(() => {
-  if (!store.patientsLoaded && !store.patientsLoading) void store.loadPatients()
-  if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
+  if (!store.patientsLoaded && !store.patientsLoading) void trackInitialData(store.loadPatients())
+  if (!store.usersLoaded && !store.usersLoading) void trackInitialData(store.loadUsers())
 })
 </script>

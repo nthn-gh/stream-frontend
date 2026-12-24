@@ -113,7 +113,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onInitialLoad } from '@/startup/initialData'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import { usePatientStore } from '@/stores/patientStore'
 import { useReportStore } from '@/stores/reportStore'
@@ -164,7 +165,7 @@ function generate() {
 }
 
 watch([patientId, range, start, end], () => store.clearReport(), { flush: 'sync' })
-onMounted(() => patientStore.fetchPatients())
+onInitialLoad(() => patientStore.fetchPatients())
 onBeforeUnmount(() => store.clearReport())
 </script>
 

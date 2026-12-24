@@ -75,7 +75,10 @@ test('Edit stroke type preserves legacy text and clears Other when the category 
   const save = dialog.getByRole('button', { name: 'Save stroke type' })
   const edits = () => backend.calls.filter(({ path }) => path.startsWith('/rest/v1/rpc/update_patient_stroke_type'))
 
+  // Programmatic focus does not wait for the startup overlay to release the page.
+  await expect(page.locator('#app')).toHaveJSProperty('inert', false)
   await edit.focus()
+  await expect(edit).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(strokeType).toBeFocused()
   await expect(strokeType).toHaveValue('')

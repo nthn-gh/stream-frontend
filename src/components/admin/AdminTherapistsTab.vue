@@ -200,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import { trackInitialData } from '@/startup/initialData'
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { RefreshCw, Search, SearchX, ShieldCheck } from 'lucide-vue-next'
@@ -403,6 +404,6 @@ async function confirmDialog() {
 }
 
 onMounted(() => {
-  if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
+  if (!store.usersLoaded && !store.usersLoading) void trackInitialData(store.loadUsers())
 })
 </script>
