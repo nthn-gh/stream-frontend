@@ -4,9 +4,9 @@
       <div class="artwork">
         <img :src="reach" alt="" width="1448" height="1086" fetchpriority="high" />
         <svg class="reach-guide" viewBox="0 0 840 420" fill="none">
-          <path d="M187 262 L290 287 L351 207" stroke="white" stroke-opacity=".8" />
+          <path d="M187 262 L293 290 L350 204" stroke="white" stroke-opacity=".8" />
           <g
-            v-for="point in ['187 262', '290 287', '351 207']"
+            v-for="point in ['187 262', '293 290', '350 204']"
             :key="point"
             :transform="`translate(${point})`"
           >
@@ -511,7 +511,7 @@ details[open] summary :deep(svg:last-child) {
     display: none;
   }
 }
-/* Keep the ball and the therapist's supporting hand above the glass. */
+/* Keep both the open palm and the therapist's supporting hand above the glass. */
 @media (orientation: portrait), (max-width: 519px) {
   .login-page {
     display: flex;
