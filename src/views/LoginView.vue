@@ -4,14 +4,14 @@
       <div class="artwork">
         <img :src="reach" alt="" width="1448" height="1086" fetchpriority="high" />
         <svg class="reach-guide" viewBox="0 0 840 420" fill="none">
-          <path d="M182 249 L275 239 L370 182" stroke="white" stroke-opacity=".9" />
+          <path d="M187 262 L290 287 L351 207" stroke="white" stroke-opacity=".8" />
           <g
-            v-for="point in ['182 249', '275 239', '370 182']"
+            v-for="point in ['187 262', '290 287', '351 207']"
             :key="point"
             :transform="`translate(${point})`"
           >
-            <circle r="6.5" fill="#0A9C9A" fill-opacity=".75" stroke="white" stroke-width=".9" />
-            <circle r="3" fill="white" />
+            <circle r="5.6" fill="#0A9C9A" fill-opacity=".75" stroke="white" stroke-width=".9" />
+            <circle r="2.4" fill="white" />
           </g>
         </svg>
       </div>
@@ -511,7 +511,7 @@ details[open] summary :deep(svg:last-child) {
     display: none;
   }
 }
-/* Keep the reach and the therapist's supporting hand above the glass. */
+/* Keep the ball and the therapist's supporting hand above the glass. */
 @media (orientation: portrait), (max-width: 519px) {
   .login-page {
     display: flex;
@@ -526,7 +526,7 @@ details[open] summary :deep(svg:last-child) {
     top: 0;
     left: 0;
     transform: none;
-    width: 160%;
+    width: clamp(145%, 74svh, 164%);
     height: auto;
   }
   .scene img {
@@ -563,7 +563,8 @@ details[open] summary :deep(svg:last-child) {
     padding-top: 47vw;
   }
   .artwork {
-    top: -13vw;
+    top: -10vw;
+    width: 132%;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
