@@ -1,8 +1,10 @@
 <template>
   <main class="login-page">
-    <div class="scene" aria-hidden="true">
-      <div class="art"><img :src="reach" alt="" width="1254" height="1254" fetchpriority="high" /></div>
-    </div>
+    <picture class="scene" aria-hidden="true">
+      <source media="(orientation: portrait), (max-width: 519px)" :srcset="portrait" />
+      <source media="(max-aspect-ratio: 5/3), (max-width: 950px)" :srcset="tablet" />
+      <img :src="reach" alt="" width="1774" height="887" fetchpriority="high" />
+    </picture>
     <div class="form-container">
       <div class="brand">
         <img :src="logoMark" alt="" width="53" height="48" />
@@ -65,6 +67,8 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import reach from '@/assets/brand/reach.webp'
+import tablet from '@/assets/brand/reach-tablet.webp'
+import portrait from '@/assets/brand/reach-portrait.webp'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useAuthStore } from '@/stores/authStore'
@@ -141,9 +145,9 @@ const handleLogin = async () => {
 <style scoped>
 .login-page {
   --ink: #10273e;
-  --hint: #35566c;
+  --hint: #27475b;
   --text-primary: var(--ink);
-  --text-muted: #485f72;
+  --text-muted: #40586a;
   --status-danger-text: #9c2424;
   color-scheme: light;
   min-height: 100svh;
@@ -151,95 +155,80 @@ const handleLogin = async () => {
   isolation: isolate;
   display: grid;
   align-items: center;
-  padding: 48px 0;
+  padding: 28px clamp(22px, 22vw - 255px, 13vw) 28px 0;
   color: var(--ink);
-  background:
-    radial-gradient(ellipse 64% 65% at 78% 38%, #f8fcff 3%, #e7f8ff88 64%, transparent),
-    linear-gradient(136deg, #aee5f8 19%, #d6f3ff 52%, #c9f1ec 82%, #a0ebe2);
+  background: #c7e8ec;
 }
 .scene {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
 }
-.scene::before,
-.scene::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.scene::before {
-  background: url('@/assets/brand/coast.svg') bottom / 100% 91% no-repeat;
-  opacity: 0.78;
-}
-.scene::after {
-  background: url('@/assets/brand/sweep.svg') right -3vw bottom -7vh / 80% 61% no-repeat;
-  mask-image: linear-gradient(90deg, transparent 46%, black 64%);
-}
-.art {
-  width: 58%;
-  height: 100%;
-  max-height: 64vw;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.art img {
+.scene img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 44% 38%;
-  /* Let the window light blend into the sign-in area, keeping the reaching hand clear. */
-  mask-image:
-    linear-gradient(90deg, black 56%, #000c 68%, transparent 98%),
-    radial-gradient(ellipse 24% 38% at 76% 32%, black 50%, transparent 100%);
+  object-position: 30% 37%;
 }
 .form-container {
-  width: min(34vw, 460px);
-  justify-self: center;
-  margin-left: 50%;
+  justify-self: end;
+  width: clamp(354px, 33vw, 514px);
+  padding: clamp(26px, 3vw, 48px);
+  background: #eefaff;
+  border: 1px solid #ffffffde;
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 #fff, 0 20px 64px #10273e38, 0 4px 12px #10273e12;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .form-container {
+    background: linear-gradient(140deg, #ffffffd4, #ebfaff9e 53%, #dbf8f8bd);
+    -webkit-backdrop-filter: blur(20px) saturate(115%);
+    backdrop-filter: blur(20px) saturate(115%);
+  }
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  font-size: 23px;
+  gap: 10px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.09em;
-  margin-bottom: clamp(28px, 5vh, 54px);
+  margin-bottom: 28px;
+}
+.brand img {
+  width: 47px;
+  height: auto;
 }
 h1 {
-  font-size: clamp(36px, 3.2vw, 48px);
+  font-size: clamp(31px, 2.75vw, 44px);
   line-height: 1.12;
   font-weight: 700;
   letter-spacing: -0.035em;
 }
 .lead {
-  margin-top: 10px;
+  margin-top: 8px;
+  font-size: 15px;
   color: var(--hint);
 }
 .login-form {
   display: grid;
-  gap: 20px;
-  margin-top: 32px;
+  gap: 19px;
+  margin-top: 28px;
 }
 .login-form :deep(.input-label) {
   font-size: 15px;
 }
 .login-form :deep(.input-shell) {
-  padding: 0 6px 0 16px;
+  padding: 0 6px 0 15px;
   gap: 12px;
   color: var(--hint);
-  min-height: 56px;
+  min-height: 54px;
   border-radius: 13px;
-  border-color: #668599;
-  background: linear-gradient(113deg, #ffffffbd, #ffffff61);
-  backdrop-filter: blur(16px);
-  box-shadow:
-    inset 0 2px 0 #fffe,
-    0 5px 13px #194d6a0e;
+  border-color: #607e92;
+  background: linear-gradient(115deg, #ffffffd6, #ffffff96);
+  box-shadow: inset 0 2px 0 #fffe, 0 4px 12px #194d6a0c;
 }
 .login-form :deep(.input-control) {
   padding: 0;
@@ -286,143 +275,178 @@ h1 {
   color: var(--status-danger-text);
   font-size: 14px;
 }
-@media (max-aspect-ratio: 100/64) {
-  .art {
-    --fade: clamp(0px, 100svh - 64vw, 8vw);
-    mask-image: linear-gradient(transparent, black var(--fade), black calc(100% - var(--fade)), transparent);
+@media (max-aspect-ratio: 5/3), (max-width: 950px) {
+  .scene img {
+    object-position: 38% 20%;
   }
 }
-@media (max-width: 1100px) {
-  .art {
-    width: 55%;
-    max-height: 58vw;
-    --fade: clamp(0px, 100svh - 58vw, 7vw);
-  }
-  .form-container {
-    width: 39vw;
-  }
-}
-@media (max-width: 900px) and (orientation: landscape) {
-  .art {
-    width: 51%;
-    max-height: 54vw;
-    mask-image: linear-gradient(transparent, black 12%, black 85%, transparent);
-  }
-  .form-container {
-    width: 44vw;
-  }
-  h1 {
-    font-size: clamp(26px, 4vw, 34px);
-  }
-}
-@media (max-width: 519px), (orientation: portrait) {
-  .login-page {
-    --banner: min(69vw, 43svh);
-    padding: var(--banner) 0 28px;
-    align-items: start;
-    background: linear-gradient(153deg, #b9eaff, #e5f7ff 52%, #daf6ef);
-  }
-  .scene::after {
-    display: none;
-  }
-  .scene::before {
-    background-size: 150% 46%;
-    opacity: 0.58;
-  }
-  .art {
-    width: 100%;
-    height: calc(var(--banner) + 20px);
-    max-height: none;
-    top: 0;
-    transform: none;
-    mask-image: none;
-  }
-  .art img {
-    object-position: center 34%;
-    mask-image: linear-gradient(black 62%, #000b 75%, transparent 99%);
-  }
-  .form-container {
-    width: min(calc(100% - 40px), 430px);
-    margin: 0;
-  }
+@media (max-height: 760px), (max-width: 1050px) {
   .brand {
+    margin-bottom: 16px;
     font-size: 18px;
-    gap: 8px;
-    margin-bottom: 18px;
   }
   .brand img {
-    width: 42px;
-  }
-  h1 {
-    font-size: clamp(29px, 8vw, 36px);
-  }
-  .lead {
-    font-size: 15px;
+    width: 40px;
   }
   .login-form {
-    margin-top: 22px;
-    gap: 16px;
+    margin-top: 19px;
+    gap: 14px;
   }
   .login-form :deep(.input-shell) {
-    gap: 8px;
     min-height: 50px;
+    gap: 8px;
     padding-left: 12px;
   }
   .btn-login {
     height: 50px;
+    margin-top: 3px;
   }
   .account-help {
-    margin-top: 18px;
+    margin-top: 16px;
+    font-size: 13px;
   }
 }
-@media (max-height: 760px) {
+@media (max-width: 950px) {
   .login-page {
-    --banner: min(60vw, 32svh);
+    padding-right: 2.5vw;
   }
-  .brand {
-    margin-bottom: 16px;
+  .form-container {
+    padding: 24px;
+    border-radius: 22px;
+    width: 40vw;
+  }
+  h1 {
+    font-size: clamp(26px, 3.6vw, 32px);
+  }
+}
+@media (max-height: 590px) {
+  .login-page {
+    padding-block: 12px;
+  }
+  .form-container {
+    padding: 16px 20px;
   }
   .lead {
     display: none;
   }
-  .login-form {
-    margin-top: 16px;
-    gap: 14px;
-  }
-}
-@media (max-height: 540px) and (min-width: 520px) and (orientation: landscape) {
-  .scene::after {
-    display: none;
-  }
-  .login-page {
-    padding: 8px 0 16px;
-  }
   .brand {
-    font-size: 17px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
+    font-size: 16px;
   }
   .brand img {
-    width: 36px;
+    width: 34px;
   }
   .login-form {
     gap: 10px;
     margin-top: 12px;
   }
-  .login-form :deep(.input-shell) {
-    min-height: 46px;
-    padding-left: 10px;
-    gap: 6px;
+  .login-form :deep(.app-input) {
+    gap: 4px;
   }
-  .btn-login {
+  .login-form :deep(.input-shell), .btn-login {
+    min-height: 46px;
     height: 46px;
-    margin-top: 2px;
   }
   .account-help {
     margin-top: 12px;
+  }
+}
+@media (min-width: 520px) and (max-width: 780px) and (orientation: landscape) {
+  .form-container {
+    width: 42vw;
+    padding: 14px;
+  }
+  .login-form :deep(.input-control::placeholder) {
     font-size: 13px;
+  }
+  .login-form :deep(.input-shell) {
+    padding-inline: 9px 1px;
+    gap: 6px;
+  }
+}
+@media (min-width: 520px) and (max-width: 620px) and (orientation: landscape) {
+  .login-form :deep(.input-control::placeholder) {
+    color: transparent;
+  }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  .login-page {
+    padding-block: 6px;
+  }
+  .brand {
+    margin-bottom: 4px;
+  }
+  .brand img {
+    width: 28px;
+  }
+  .login-form {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .login-form :deep(.app-input) {
+    gap: 2px;
+  }
+  .login-form :deep(.input-label) {
+    font-size: 14px;
+  }
+}
+/* The portrait painting puts the guided reach above the sign-in panel. */
+@media (orientation: portrait), (max-width: 519px) {
+  .login-page {
+    padding: max(65vw, 35svh) 14px 20px;
+    align-items: start;
+  }
+  .scene img {
+    object-position: center top;
+  }
+  .form-container {
+    width: min(100%, 460px);
+    justify-self: center;
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 4/5) and (min-width: 600px) {
+  .login-page {
+    padding-top: 56vw;
+  }
+  .scene img {
+    object-position: center 14%;
+  }
+  .form-container {
+    padding-block: 18px;
+  }
+  .lead {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .form-container {
+    padding: clamp(18px, 5.5vw, 26px);
+  }
+  h1 {
+    font-size: 29px;
+  }
+  .lead {
+    font-size: 14px;
+  }
+}
+@media (max-width: 480px) and (max-height: 733px) {
+  .lead {
+    display: none;
+  }
+  .brand {
+    margin-bottom: 10px;
+  }
+  .login-form {
+    margin-top: 14px;
+    gap: 12px;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .form-container {
+    background: #eefaff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   .login-form :deep(.input-shell) {
     background: white;
     border-color: #4b6478;
