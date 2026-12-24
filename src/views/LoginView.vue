@@ -2,15 +2,11 @@
   <main class="login-page">
     <div class="scene" aria-hidden="true">
       <div class="artwork">
-        <picture>
-          <source media="(orientation: portrait), (max-width: 519px)" :srcset="portrait" />
-          <source media="(max-aspect-ratio: 5/3), (max-width: 950px)" :srcset="tablet" />
-          <img :src="reach" alt="" width="1774" height="887" fetchpriority="high" />
-        </picture>
+        <img :src="reach" alt="" width="1448" height="1086" fetchpriority="high" />
         <svg class="reach-guide" viewBox="0 0 840 420" fill="none">
-          <path d="M182 249 L279 236 L381 174" stroke="white" stroke-opacity=".9" />
+          <path d="M182 249 L275 239 L370 182" stroke="white" stroke-opacity=".9" />
           <g
-            v-for="point in ['182 249', '279 236', '381 174']"
+            v-for="point in ['182 249', '275 239', '370 182']"
             :key="point"
             :transform="`translate(${point})`"
           >
@@ -104,8 +100,6 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import reach from '@/assets/brand/reach.webp'
-import tablet from '@/assets/brand/reach-tablet.webp'
-import portrait from '@/assets/brand/reach-portrait.webp'
 import { ArrowRight, ChevronDown, CircleHelp, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useAuthStore } from '@/stores/authStore'
@@ -211,17 +205,17 @@ const handleLogin = async () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 45% 31%;
+  object-position: 45% 12%;
 }
-/* Scale the guide and illustration together, using the selected asset's aspect ratio. */
+/* Scale the illustration and joint markers as one unit, including on narrow screens. */
 @supports (width: 1cqh) {
   .artwork {
     position: absolute;
-    width: max(100%, 200cqh);
+    width: max(100%, 133.334cqh);
     height: auto;
-    top: 31%;
+    top: 12%;
     left: 45%;
-    transform: translate(-45%, -31%);
+    transform: translate(-45%, -12%);
   }
   .scene img {
     height: auto;
@@ -233,23 +227,6 @@ const handleLogin = async () => {
     width: 100%;
     max-width: none;
     filter: drop-shadow(0 1px 1.5px #06435e99);
-  }
-  @media (max-aspect-ratio: 5/3), (max-width: 950px) {
-    .artwork {
-      width: max(100%, 133.334cqh);
-    }
-  }
-  @media (orientation: portrait), (max-width: 519px) {
-    .artwork {
-      width: max(100%, 52.782cqh);
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-    }
-    /* Portrait artwork is cropped to the left 62.5% of the original. */
-    .reach-guide {
-      width: 160%;
-    }
   }
 }
 .scene::after {
@@ -544,8 +521,16 @@ details[open] summary :deep(svg:last-child) {
   .scene {
     height: 100svh;
   }
+  .artwork {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 160%;
+    height: auto;
+  }
   .scene img {
-    object-position: center top;
+    height: auto;
   }
   .scene::after,
   .caption {
