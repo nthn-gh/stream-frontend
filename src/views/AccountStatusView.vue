@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -50,6 +51,8 @@ interface StateCopy {
 }
 
 // Driven only by the therapist's own therapist_profiles row (verification_status, is_active).
+const { timeText } = usePortalDates()
+
 const COPY: Record<TherapistAccess, StateCopy> = {
   pending: {
     label: 'Awaiting verification',
@@ -109,7 +112,7 @@ async function checkAgain() {
       await router.replace('/dashboard')
       return
     }
-    resultMessage.value = `Checked at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: no change yet.`
+    resultMessage.value = `Checked at ${timeText(new Date())}: no change yet.`
   } finally {
     isChecking.value = false
   }

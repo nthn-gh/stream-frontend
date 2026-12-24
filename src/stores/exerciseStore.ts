@@ -1,3 +1,4 @@
+import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/services/supabase'
@@ -82,9 +83,9 @@ export const useExerciseStore = defineStore('exercise', () => {
 
       library.value = (data ?? []) as Exercise[]
       return library.value
-    } catch (err: any) {
+    } catch (err) {
       library.value = []
-      error.value = err.message || 'Unable to load exercise library'
+      error.value = errorMessage(err, 'Unable to load exercise library')
       return []
     } finally {
       isLoading.value = false
@@ -293,8 +294,8 @@ export const useExerciseStore = defineStore('exercise', () => {
         plan,
         notificationCreated,
       }
-    } catch (err: any) {
-      error.value = err.message || 'Unable to create exercise plan'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to create exercise plan')
       return { success: false as const, error: error.value }
     } finally {
       isLoading.value = false
@@ -324,7 +325,15 @@ export const useExerciseStore = defineStore('exercise', () => {
     )
   }
 
+  let planRequest = 0
+  function clearPatientPlans() {
+    planRequest++
+    exercisePlans.value = []
+    isLoading.value = false
+  }
+
   async function fetchPatientPlans(patientId: string) {
+    const request = ++planRequest
     isLoading.value = true
     error.value = null
 
@@ -385,18 +394,20 @@ export const useExerciseStore = defineStore('exercise', () => {
         .order('start_date', { ascending: false })
         .order('created_at', { ascending: false })
 
+      if (request !== planRequest) return []
       if (fetchError) {
         throw fetchError
       }
 
       exercisePlans.value = (data ?? []) as unknown as ExercisePlanWithExercises[]
       return exercisePlans.value
-    } catch (err: any) {
+    } catch (err) {
+      if (request !== planRequest) return []
       exercisePlans.value = []
-      error.value = err.message || 'Unable to load exercise plans'
+      error.value = errorMessage(err, 'Unable to load exercise plans')
       return []
     } finally {
-      isLoading.value = false
+      if (request === planRequest) isLoading.value = false
     }
   }
 
@@ -415,6 +426,7 @@ export const useExerciseStore = defineStore('exercise', () => {
     updatePlanExercise,
     clearPlan,
     submitPlan,
+    clearPatientPlans,
     fetchPatientPlans,
     createExercisePlan,
   }

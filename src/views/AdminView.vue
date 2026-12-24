@@ -20,7 +20,7 @@
         <AdminPatientsTab v-if="visited.has('patients')" />
       </template>
       <template #audit>
-        <AdminAuditTab v-if="visited.has('audit')" />
+        <AdminAuditTab v-if="visited.has('audit')" :active="activeTab === 'audit'" :invites="invites" />
       </template>
     </AppTabs>
 
@@ -66,10 +66,12 @@ const visited = reactive(new Set<string>())
 watch(activeTab, (tab) => visited.add(tab), { immediate: true })
 
 const showInvite = ref(false)
+const invites = ref(0)
 
 // The new therapist exists as soon as the invite succeeds, while the dialog is still showing the
 // one-time password, so refresh whatever is already on screen.
 function handleInvited() {
+  invites.value++
   if (adminStore.usersLoaded) void adminStore.loadUsers()
   if (adminStore.overview) void adminStore.loadOverview()
 }

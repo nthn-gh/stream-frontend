@@ -299,6 +299,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Search, X, Check } from 'lucide-vue-next'
@@ -312,6 +313,8 @@ import AppBadge from '@/components/shared/AppBadge.vue'
 import AppButton from '@/components/shared/AppButton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import type { Exercise, ExerciseDifficulty, Patient } from '@/types'
+
+const { timeText } = usePortalDates()
 
 const route = useRoute()
 const patientStore = usePatientStore()
@@ -408,7 +411,7 @@ function isoDate(date: Date) {
 }
 
 function appendLog(message: string) {
-  assignmentLog.value = [...assignmentLog.value, `${new Date().toLocaleTimeString()}: ${message}`]
+  assignmentLog.value = [...assignmentLog.value, `${timeText(new Date())}: ${message}`]
 }
 
 function getInitials(name: string) {

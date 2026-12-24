@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ArrowDown, ArrowLeft, Check, ListFilter, MessagesSquare, Search, Send, UserRound } from 'lucide-vue-next'
@@ -149,6 +150,8 @@ import AppAvatar from '@/components/shared/AppAvatar.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import AppSkeleton from '@/components/shared/AppSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+
+const { dateText, shortDateText, timeText } = usePortalDates()
 
 const patientStore = usePatientStore()
 const messageStore = useMessageStore()
@@ -242,13 +245,9 @@ async function handleSend() {
   if (!result.success && !drafts.value[recipient]) drafts.value[recipient] = content
 }
 
-const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
-const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
 function formatTime(timestamp: string) {
   const date = new Date(timestamp)
-  return date.toDateString() === new Date().toDateString() ? clock.format(date) : shortDate.format(date)
+  return date.toDateString() === new Date().toDateString() ? timeText(date) : shortDateText(date)
 }
 
 const timeline = computed(() => {
@@ -261,10 +260,10 @@ const timeline = computed(() => {
     const day = date.toDateString()
     let dayLabel = ''
     if (day !== previousDay) {
-      dayLabel = day === today.toDateString() ? 'Today' : day === yesterday.toDateString() ? 'Yesterday' : fullDate.format(date)
+      dayLabel = day === today.toDateString() ? 'Today' : day === yesterday.toDateString() ? 'Yesterday' : dateText(date)
       previousDay = day
     }
-    return { ...message, dayLabel, clock: clock.format(date), outgoing: message.sender_id === myUserId.value }
+    return { ...message, dayLabel, clock: timeText(date), outgoing: message.sender_id === myUserId.value }
   })
 })
 

@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
 import logoUrl from '@/assets/brand/stream-mark.png'
-import { chartLabels, type ProgressReport, type Series, type Table } from './model'
+import type { ProgressReport, Series, Table } from './model'
 
 const ink = '#152C40'
 const muted = '#455D73'
@@ -168,7 +168,7 @@ export async function createReportPdf(report: ProgressReport) {
 
   function plot(series: Series, x: number, at: number, w: number) {
     const values = series.points.map((point) => point.value)
-    const labels = chartLabels(series)
+    const labels = series.labels
     const color = series.unit ? blue : teal
     const high = Math.max(1, ...values)
     const limit = high <= 4 ? Math.ceil(high) : Math.ceil(high / 4) * 4
@@ -313,14 +313,14 @@ export async function createReportPdf(report: ProgressReport) {
   heading('Progress summary', '', 26)
   columns(report.metrics, 4)
   charts()
-  const weeks = report.charts[0]!.points
-  if (weeks.length > 14) {
+  const weeks = report.charts[0]!
+  if (weeks.points.length > 14) {
     table({
       title: 'Weekly totals',
       description: report.charts[0]!.description,
       columns: ['Starting', 'Completed sessions'],
       widths: [50, 50],
-      rows: weeks.map(({ date, value }) => [date, String(value)]),
+      rows: weeks.points.map(({ value }, i) => [weeks.dates[i]!, String(value)]),
       empty: '',
     })
   }

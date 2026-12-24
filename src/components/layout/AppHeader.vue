@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
@@ -98,6 +99,8 @@ import logoMark from '@/assets/brand/stream-mark.png'
 import { Bell, CalendarDays, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { getAdminSection } from '@/components/admin/sections'
+
+const { dateText, timeText } = usePortalDates()
 
 const router = useRouter()
 const route = useRoute()
@@ -125,20 +128,8 @@ const searchQuery = ref('')
 const now = ref(new Date())
 let clockTimer: number | null = null
 
-const today = computed(() =>
-  now.value.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }),
-)
-
-const currentTime = computed(() =>
-  now.value.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  }),
-)
+const today = computed(() => dateText(now.value))
+const currentTime = computed(() => timeText(now.value))
 
 const handleSearch = () => {
   if (searchQuery.value.trim()) {

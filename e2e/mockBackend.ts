@@ -123,9 +123,11 @@ export function createBackend() {
       return undefined
     }
   }
+  const passwords = new Map(users.map((user) => [user.id, 'Synthetic-current-42']))
+  const preferences = new Map<string, { date_format: string; time_format: string }>()
   function profileRow(u: MockUser) {
     const d = details[u.therapist_profile_id!]!
-    return { id: u.therapist_profile_id, user_id: u.id, name: u.full_name, clinic_name: d.clinic_name, license_number: d.license_number, is_active: u.is_active, verification_status: u.verification_status, date_format: 'MM/DD/YYYY', time_format: '12h', email_alerts: true, in_app_alerts: true, weekly_summary: true, session_reminders_enabled: true, avatar_url: null, created_at: u.created_at, updated_at: u.created_at, deactivated_at: null, verified_at: null, verified_by: null }
+    return { id: u.therapist_profile_id, user_id: u.id, name: u.full_name, clinic_name: d.clinic_name, license_number: d.license_number, is_active: u.is_active, verification_status: u.verification_status, date_format: 'MM/DD/YYYY', time_format: '12h', ...preferences.get(u.id), email_alerts: true, in_app_alerts: true, weekly_summary: true, session_reminders_enabled: true, avatar_url: null, created_at: u.created_at, updated_at: u.created_at, deactivated_at: null, verified_at: null, verified_by: null }
   }
   function patientRow(p: MockPatient) {
     return { id: p.id, user_id: patientUserId(p), therapist_id: p.therapist_id, name: p.name, email: `${p.id.slice(-4)}@test.invalid`, age: 70, condition: 'Test condition', stroke_type: p.stroke_type, stroke_type_code: p.stroke_type_code, stroke_type_other: p.stroke_type_other, status: p.status, enrolled_date: p.enrolled_date, last_session: p.last_session, adherence_rate: 0, total_sessions: 0, avg_accuracy: 0, current_streak: 0, avatar_url: null, claim_code: null, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
@@ -153,6 +155,18 @@ export function createBackend() {
     const wantObject = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object')
     const one = (rows: unknown[]) => (wantObject ? (rows[0] ? json(route, rows[0]) : json(route, { code: 'PGRST116', message: '0 rows' }, 406)) : json(route, rows))
 
+    if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+      const user = users.find((u) => u.email === body.email)
+      if (user && body.password === passwords.get(user.id)) return json(route, session(user))
+      return json(route, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400)
+    }
+    if (path === '/auth/v1/user' && method === 'PUT' && caller) {
+      if (body.password) {
+        if (body.current_password !== passwords.get(caller.id)) return pgError(route, 'invalid_credentials', 'Incorrect password')
+        passwords.set(caller.id, body.password)
+      }
+      return json(route, session(caller).user)
+    }
     if (path.startsWith('/auth/v1/logout')) return json(route, {}, 204)
     if (path.startsWith('/auth/v1/')) return json(route, caller ? { ...session(caller), user: session(caller).user } : {})
 
@@ -165,6 +179,9 @@ export function createBackend() {
     if (path === '/rest/v1/therapist_profiles') {
       if (method === 'PATCH') {
         if ('license_number' in body || 'is_active' in body) return pgError(route, '42501', 'permission denied')
+        if (caller && body.date_format && body.time_format) {
+          preferences.set(caller.id, { date_format: body.date_format, time_format: body.time_format })
+        }
         if (caller) caller.full_name = body.name ?? caller.full_name
         return one(caller ? [profileRow(caller)] : [])
       }
@@ -273,6 +290,17 @@ export function createBackend() {
     // A patient's sessions with the exercise and logs joined on, as the portal selects them. Like the real
     // policy, only a verified, active therapist gets rows, and only for their own patients.
     if (path === '/rest/v1/sessions' && method === 'GET') {
+      if (url.searchParams.get('patient_id')?.startsWith('in.')) {
+        const ids = url.searchParams.get('patient_id')!.slice(4, -1).split(',')
+        const begin = url.searchParams.get('completed_at')?.slice(4) ?? ''
+        const end = url.searchParams.getAll('completed_at')[1]?.slice(3) ?? ''
+        const rows = sessions.filter(row => ids.includes(String(row.patient_id)) &&
+          row.status === 'completed' && String(row.completed_at) >= begin && String(row.completed_at) < end &&
+          caller && eligible(caller) && patients.some(p => p.id === row.patient_id && p.therapist_id === caller.therapist_profile_id))
+          .sort((a,b) => String(b.completed_at).localeCompare(String(a.completed_at)))
+        const recent = rows.slice(0, 4)
+        return json(route, recent, 200, {'content-range': (recent.length ? '0-' + (recent.length - 1) : '*') + '/' + rows.length})
+      }
       if (state.missingValidationColumns && /validation_(status|reason)/.test(url.searchParams.get('select') ?? '')) {
         return pgError(route, '42703', 'column session_logs.validation_status does not exist')
       }
@@ -404,6 +432,7 @@ export function createBackend() {
       if (users.some((u) => u.email === email)) return json(route, { error: 'email_exists' }, 409)
       const uid = id(++seq)
       const pid = id(++seq)
+      passwords.set(uid, INVITE_PASSWORD)
       users.unshift({ id: uid, email, role: 'therapist', full_name: body.name, created_at: new Date().toISOString(), last_sign_in_at: null, therapist_profile_id: pid, verification_status: body.verify_now ? 'verified' : 'pending', is_active: true })
       details[pid] = { clinic_name: body.clinic_name ?? null, license_number: body.license_number ?? null }
       addAudit(caller, 'therapist.provision', 'therapist_profile', pid, { user_id: uid, verified_now: body.verify_now === true })

@@ -53,9 +53,10 @@ const showLayout = computed(() => {
 
 const defaultTitle = document.title
 watch(
-  () => showLayout.value && auth.isAdmin,
-  (admin) => {
-    document.title = admin ? 'STREAM Admin Portal' : defaultTitle
+  () => showLayout.value && auth.isAuthenticated ? auth.user?.role : null,
+  (role) => {
+    document.title = role === 'admin' ? 'STREAM Admin Portal'
+      : role === 'therapist' ? 'STREAM Therapist Portal' : defaultTitle
   },
   { immediate: true },
 )
@@ -100,7 +101,8 @@ onBeforeUnmount(() => {
         @toggle-drawer="drawerOpen = !drawerOpen"
       />
       <main class="app-content">
-        <RouterView />
+        <!-- Patient records own their dialogs, drafts and media state. -->
+        <RouterView :key="route.name === 'patient-profile' ? route.path : undefined" />
       </main>
     </div>
   </div>

@@ -14,7 +14,7 @@
         </span>
       </template>
       <template #actions>
-        <AppButton variant="secondary" @click="openNoteModal">Add Clinical Note</AppButton>
+        <AppButton v-if="managedPatient" variant="secondary" @click="openNoteModal">Add Clinical Note</AppButton>
         <AppButton v-if="managedPatient" variant="primary" @click="isAssignmentOpen = true">Assign exercise</AppButton>
       </template>
     </PageHeader>
@@ -230,14 +230,17 @@
     </AppModal>
 
     <AppModal
-      v-model="isNoteModalOpen"
+      v-if="managedPatient"
+      :model-value="isNoteModalOpen"
+      @update:model-value="closeNoteModal"
       class="dash-modal"
       title="Add Clinical Note"
       :closable="!isSavingNote"
     >
+      <p class="note-patient">Patient · <strong>{{ managedPatient.name }}</strong></p>
       <div class="form-group">
         <label class="form-label" for="note-session">Link to session (optional)</label>
-        <select id="note-session" v-model="noteForm.sessionId" class="sl-select">
+        <select id="note-session" :disabled="isSavingNote" v-model="noteForm.sessionId" class="sl-select">
           <option value="">No linked session</option>
           <option v-for="session in completedSessions" :key="session.id" :value="session.id">
             {{ formatDate(sessionDate(session)) }} · {{ session.exercise?.name || 'Session' }}
@@ -247,10 +250,10 @@
 
       <div class="form-group">
         <label class="form-label" for="note-body">Clinical note</label>
-        <textarea id="note-body" v-model.trim="noteForm.note" class="form-textarea" rows="6"></textarea>
+        <textarea ref="noteEditor" id="note-body" :disabled="isSavingNote" v-model.trim="noteForm.note" class="form-textarea" rows="6"></textarea>
       </div>
 
-      <p v-if="noteError" class="status-message status-message--error">{{ noteError }}</p>
+      <p v-if="noteError" role="alert" class="status-message status-message--error">{{ noteError }}</p>
       <template #footer>
         <AppButton variant="secondary" :disabled="isSavingNote" @click="closeNoteModal">Cancel</AppButton>
         <AppButton variant="primary" :disabled="isSavingNote" @click="saveNote">
@@ -277,6 +280,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { Bar, Line } from 'vue-chartjs'
 import {
   BarElement,
@@ -289,7 +293,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js'
-import { computed, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, useTemplateRef } from 'vue'
 import { PATIENT_STATS_SHOWN, countText, percentText } from '@/composables/patientStats'
 import {
   buildTargetLookup,
@@ -331,6 +335,8 @@ import { fetchVideoIds } from '@/services/sessionVideo'
 import { REPLAY_CONTENT } from '@/content/sessionReplay'
 import type { PlanExerciseWithExercise, SessionWithExercise } from '@/types'
 
+const { dateText, shortDateText, dateTimeText } = usePortalDates()
+
 const chartColors = useRecordChartColors()
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Legend, Tooltip, Filler)
@@ -358,6 +364,7 @@ const replayTabs = [
 const replayListError = ref('')
 const isSavingNote = ref(false)
 const noteError = ref('')
+const noteEditor = useTemplateRef<HTMLTextAreaElement>('noteEditor')
 const isAssignmentOpen = ref(false)
 const isStrokeTypeModalOpen = ref(false)
 const isSavingStrokeType = ref(false)
@@ -380,7 +387,11 @@ const tabs = [
   { id: 'plans', icon: ClipboardList, label: 'Exercise Plans' },
 ] as const
 
-const patient = computed(() => patientStore.selectedPatient)
+const patient = computed(() => {
+  const record = patientStore.selectedPatient
+  return !isLoading.value && !loadError.value && record?.id === patientId && route.params.id === patientId
+    ? record : null
+})
 const strokeTypeCode = computed(() => {
   const code = patient.value?.stroke_type_code ?? null
   return isStrokeTypeCode(code) ? code : null
@@ -564,47 +575,14 @@ function formatStatus(value: string) {
     .join(' ')
 }
 
-function formatDate(value?: string | null) {
-  if (!value) {
-    return 'N/A'
-  }
-
-  return new Date(value).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
-function formatShortDate(value?: string | null) {
-  if (!value) {
-    return 'N/A'
-  }
-
-  return new Date(value).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
-}
+const formatDate = (value?: string | null) => value ? dateText(value) : 'N/A'
+const formatShortDate = (value?: string | null) => value ? shortDateText(value) : 'N/A'
+const formatDateTime = (value?: string | null) => value ? dateTimeText(value) : 'N/A'
 
 function sessionLabel(id: string) {
   const session = completedSessions.value.find(item => item.id === id)
   if (!session) return id
   return [formatDateTime(sessionDate(session)), session.exercise?.name].filter(Boolean).join(' · ')
-}
-
-function formatDateTime(value?: string | null) {
-  if (!value) {
-    return 'N/A'
-  }
-
-  return new Date(value).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
 }
 
 function formatDuration(totalSeconds: number) {
@@ -688,29 +666,34 @@ async function saveStrokeType() {
   }
 }
 
-watch(() => route.params.id, () => {
-  isAssignmentOpen.value = false
-  isStrokeTypeModalOpen.value = false
-  isReplayOpen.value = false
+let closed = false
+onBeforeUnmount(() => {
+  closed = true
+  patientStore.closeRecord()
+  exerciseStore.clearPatientPlans()
 })
 
 function openNoteModal() {
+  if (!managedPatient.value || isSavingNote.value) return
   noteError.value = ''
   isNoteModalOpen.value = true
 }
 
 function closeNoteModal() {
-  if (!isSavingNote.value) {
-    isNoteModalOpen.value = false
-    noteForm.note = ''
-    noteForm.sessionId = ''
-    noteError.value = ''
-  }
+  isNoteModalOpen.value = false
+  noteForm.note = ''
+  noteForm.sessionId = ''
+  noteError.value = ''
 }
 
 async function saveNote() {
+  const record = managedPatient.value
+  if (!record?.therapist_id || !isNoteModalOpen.value || isSavingNote.value) return
   noteError.value = ''
-
+  if (noteForm.sessionId && !completedSessions.value.some((row) => row.id === noteForm.sessionId)) {
+    noteError.value = 'Select a session from this record.'
+    return
+  }
   if (!noteForm.note.trim()) {
     noteError.value = 'Clinical note text is required.'
     return
@@ -719,20 +702,24 @@ async function saveNote() {
   isSavingNote.value = true
 
   try {
-    // (the call used to pass the note text where the therapist id belongs, so saving a note could not work)
-    const therapistId = useAuthStore().therapistProfile?.id
-    if (!therapistId) throw new Error('Your therapist profile is not loaded. Reload the page and try again.')
-    const result = await patientStore.addNote(patientId, therapistId, noteForm.note.trim(), noteForm.sessionId || null)
-
+    const result = await patientStore.addNote(
+      record.id, record.therapist_id, noteForm.note.trim(), noteForm.sessionId || null,
+    )
+    if (closed) return
     if (!result.success) {
       throw new Error(result.error ?? 'Unable to save note.')
     }
 
     closeNoteModal()
+    activeTab.value = 'notes'
   } catch (error) {
     noteError.value = (error instanceof Error && error.message) || 'Unable to save note.'
   } finally {
     isSavingNote.value = false
+    if (noteError.value && !closed) {
+      await nextTick()
+      noteEditor.value?.focus()
+    }
   }
 }
 
@@ -743,6 +730,7 @@ async function loadPatientDetail() {
   try {
     const record = await patientStore.fetchPatientById(patientId)
 
+    if (closed) return
     if (!record) {
       throw new Error(patientStore.error || 'Patient not found.')
     }
@@ -753,6 +741,7 @@ async function loadPatientDetail() {
       exerciseStore.fetchPatientPlans(patientId),
     ])
 
+    if (closed) return
     if (patientStore.error || exerciseStore.error) {
       throw new Error(patientStore.error || exerciseStore.error || 'Unable to load patient details.')
     }
@@ -770,6 +759,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.note-patient { margin-bottom: var(--spacing-4); overflow-wrap: anywhere; }
 .media-checks { display: flex; flex-wrap: wrap; gap: var(--spacing-1); margin-bottom: var(--spacing-3); }
 .dash-modal :deep(.bg-white) {
   background: var(--bg-card);

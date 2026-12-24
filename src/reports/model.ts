@@ -1,3 +1,4 @@
+import { createPortalDates } from '@/composables/usePortalDates'
 import { isStrokeTypeCode, strokeTypeLabels } from '@/components/shared/StrokeTypeFields.vue'
 import {
   averageScore,
@@ -33,20 +34,17 @@ export type Series = {
   title: string
   description: string
   points: { date: string; value: number }[]
+  dates: string[]
+  labels: string[]
   unit: string
   empty: string
 }
 
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
-const short = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const missing = 'Not recorded'
 const dash = '—'
 const label = (text: string | null) =>
   text ? text.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()) : missing
 const dateOf = (date: string) => (date.length === 10 ? localDate(date) : new Date(date))
-const when = (date: string) => day.format(dateOf(date)) + ' · ' + time.format(dateOf(date))
-const tableDate = (date: string) => when(date).replace(' · ', '\n')
 const degrees = (n: number | null) => (n == null ? dash : Number(n.toFixed(2)) + '°')
 
 function weekStart(date: Date) {
@@ -69,12 +67,12 @@ function weekly(sessions: Records['sessions'], start: string, end: string) {
   return Array.from(weeks, ([key, value]) => ({ date: key < start ? start : key, value }))
 }
 
-function planTable(plan: Records['plans'][number]): Table {
+function planTable(plan: Records['plans'][number], dateText: (date: Date) => string): Table {
   return {
     title: plan.name,
     description: [
       label(plan.status),
-      day.format(dateOf(plan.start_date)) + ' to ' + day.format(dateOf(plan.end_date)),
+      dateText(dateOf(plan.start_date)) + ' to ' + dateText(dateOf(plan.end_date)),
     ].join(' · '),
     columns: ['Exercise', 'Sets × reps', 'Duration', 'ROM target', 'Difficulty', 'Instructions'],
     widths: [20, 13, 15, 14, 12, 26],
@@ -104,6 +102,9 @@ function planTable(plan: Records['plans'][number]): Table {
 // The page and PDF use the same snapshot, including missing values and measurement caveats.
 export function buildReport(records: Records, therapist: TherapistProfile) {
   const { patient, sessions, plans, notes, alerts, startDay, endDay } = records
+  const { dateText, timeText, shortDateText } = createPortalDates(therapist)
+  const when = (date: string) => dateText(dateOf(date)) + ' · ' + timeText(dateOf(date))
+  const tableDate = (date: string) => when(date).replace(' · ', '\n')
   const generated = new Date()
   const targets = plans.flatMap((plan) => plan.plan_exercises)
   const targetFor = buildTargetLookup(targets)
@@ -140,8 +141,8 @@ export function buildReport(records: Records, therapist: TherapistProfile) {
       ['Stroke type', strokeType],
       ['Condition', patient.condition || missing],
       ['Status', label(patient.status)],
-      ['Enrolled', patient.enrolled_date ? day.format(dateOf(patient.enrolled_date)) : missing],
-      ['Last session in period', history.length ? day.format(dateOf(history.at(-1)!.date!)) : dash],
+      ['Enrolled', patient.enrolled_date ? dateText(dateOf(patient.enrolled_date)) : missing],
+      ['Last session in period', history.length ? dateText(dateOf(history.at(-1)!.date!)) : dash],
       ['Email', patient.email || missing],
       ['Patient ID', patient.id],
       ['Therapist', therapist.name],
@@ -172,12 +173,16 @@ export function buildReport(records: Records, therapist: TherapistProfile) {
       note: change == null ? 'Needs two readings' : movement,
     },
   ]
+  // Freeze the chart and table labels with the same preferences for screen and PDF.
+  const weeks = sessions.length ? weekly(sessions, startDay, endDay) : []
   const charts: Series[] = [
     {
       title: 'Weekly sessions',
       description:
         'Completed sessions by week. Weeks start on Sunday and include only dates in this report.',
-      points: sessions.length ? weekly(sessions, startDay, endDay) : [],
+      points: weeks,
+      dates: weeks.map(({ date }) => dateText(dateOf(date))),
+      labels: weeks.map(({ date }) => shortDateText(dateOf(date))),
       unit: '',
       empty: 'No sessions in this period.',
     },
@@ -187,6 +192,8 @@ export function buildReport(records: Records, therapist: TherapistProfile) {
         ? movement + ' · Exercise with the most readings, in degrees.'
         : 'Peak movement recorded during each session.',
       points,
+      dates: points.map(({ date }) => when(date)),
+      labels: points.map(({ date }) => shortDateText(dateOf(date))),
       unit: '°',
       empty: 'No range of motion recorded for an identified exercise.',
     },
@@ -281,8 +288,8 @@ export function buildReport(records: Records, therapist: TherapistProfile) {
     fields,
     metrics,
     charts,
-    period: day.format(localDate(startDay)) + ' to ' + day.format(localDate(endDay)),
-    zone: day.resolvedOptions().timeZone,
+    period: dateText(localDate(startDay)) + ' to ' + dateText(localDate(endDay)),
+    zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     reference: crypto
       .getRandomValues(new Uint32Array(1))[0]!
       .toString(16)
@@ -295,13 +302,10 @@ export function buildReport(records: Records, therapist: TherapistProfile) {
       clinicalNotes,
       events,
     ],
-    plans: plans.map(planTable),
+    plans: plans.map(plan => planTable(plan, dateText)),
     planInfo:
       'Current prescriptions for plans that overlap the period or are linked to completed sessions.',
   }
 }
 
 export type ProgressReport = ReturnType<typeof buildReport>
-export function chartLabels(series: Series) {
-  return series.points.map((point) => short.format(dateOf(point.date)))
-}

@@ -50,7 +50,7 @@
             <AppIcon :icon="alert.level.icon" size="sm" />
             {{ alert.level.label }}
           </span>
-          <time :datetime="alert.created_at" :title="new Date(alert.created_at).toLocaleString()">
+          <time :datetime="alert.created_at" :title="dateTimeText(alert.created_at)">
             {{ formatTimestamp(alert.created_at) }}
           </time>
         </div>
@@ -94,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePortalDates } from '@/composables/usePortalDates'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -104,6 +105,8 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 import AppSkeleton from '@/components/shared/AppSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { useAlertStore } from '@/stores/alertStore'
+
+const { shortDateText, dateTimeText } = usePortalDates()
 
 const alertStore = useAlertStore()
 const { alerts, unreadCount, isLoading, error } = storeToRefs(alertStore)
@@ -147,7 +150,7 @@ function formatTimestamp(timestamp: string) {
   if (minutes < 60) return `${minutes} min ago`
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`
   if (minutes < 10080) return `${Math.floor(minutes / 1440)}d ago`
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return shortDateText(date)
 }
 
 async function handleResolve(alertId: string) {

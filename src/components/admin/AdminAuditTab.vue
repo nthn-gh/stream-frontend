@@ -90,6 +90,8 @@ import AppSkeleton from '@/components/shared/AppSkeleton.vue'
 import AppTable from '@/components/shared/AppTable.vue'
 import { formatDateTime } from './format'
 
+const props = defineProps<{ active: boolean; invites: number }>()
+
 const COLUMNS = [
   { key: 'when', label: 'When', width: '16%' },
   { key: 'actor', label: 'Administrator', width: '21%' },
@@ -252,8 +254,15 @@ watch(actionFilter, () => {
   void load()
 })
 
+// The tab stays mounted to preserve its filter. Reconcile on return and after an inline invite.
+watch([() => props.active, () => props.invites], ([active]) => {
+  if (active) {
+    page.value = 1
+    void load()
+  }
+}, { immediate: true })
+
 onMounted(() => {
-  void load()
   // Only for turning ids into names; the log is readable without them.
   if (!store.usersLoaded && !store.usersLoading) void store.loadUsers()
   if (!store.patientsLoaded && !store.patientsLoading) void store.loadPatients()

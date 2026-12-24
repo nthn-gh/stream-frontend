@@ -6,6 +6,7 @@
 // therapist's caseload whose patient.user_id has exchanged messages (or
 // could exchange messages) with the signed-in therapist.
 
+import { errorMessage } from '@/services/errorMessage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -72,8 +73,8 @@ export const useMessageStore = defineStore('message', () => {
         grouped[otherId].push(message)
       }
       messagesByUser.value = grouped
-    } catch (err: any) {
-      error.value = err.message || 'Unable to load messages'
+    } catch (err) {
+      error.value = errorMessage(err, 'Unable to load messages')
     } finally {
       isLoading.value = false
     }
@@ -127,12 +128,12 @@ export const useMessageStore = defineStore('message', () => {
 
       messagesByUser.value[patientUserId] = [...(messagesByUser.value[patientUserId] ?? []), data as Message]
       return { success: true as const }
-    } catch (err: any) {
+    } catch (err) {
       // 42501: the messages INSERT policy refused it, i.e. the patient is not assigned to this therapist
       error.value =
-        err.code === '42501'
+        err && typeof err === 'object' && 'code' in err && err.code === '42501'
           ? 'You can only message patients assigned to you. Assign this patient to yourself from their profile, then try again.'
-          : err.message || 'Unable to send message'
+          : errorMessage(err, 'Unable to send message')
       return { success: false as const, error: error.value }
     } finally {
       isSending.value = false

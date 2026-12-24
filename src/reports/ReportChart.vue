@@ -47,7 +47,7 @@ import {
 } from 'chart.js'
 import { useRecordChartColors } from '@/components/history/useRecordChartColors'
 import AppCard from '@/components/shared/AppCard.vue'
-import { chartLabels, type Series } from './model'
+import type { Series } from './model'
 
 ChartJS.register(
   BarController,
@@ -61,17 +61,11 @@ ChartJS.register(
 )
 const props = defineProps<{ series: Series }>()
 const colors = useRecordChartColors()
-const dates = computed(() =>
-  props.series.points.map(({ date }) =>
-    props.series.unit
-      ? new Date(date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
-      : date,
-  ),
-)
+const dates = computed(() => props.series.dates)
 const chartData = computed(() => {
   const color = props.series.unit ? colors.value.blue : colors.value.teal
   return {
-    labels: chartLabels(props.series),
+    labels: props.series.labels,
     datasets: [
       {
         label: props.series.title,
