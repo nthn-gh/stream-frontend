@@ -4,9 +4,9 @@
       <div class="artwork">
         <img :src="reach" alt="" width="1448" height="1086" fetchpriority="high" />
         <svg class="reach-guide" viewBox="0 0 840 420" fill="none">
-          <path d="M187 262 L293 290 L350 204" stroke="white" stroke-opacity=".8" />
+          <path d="M201 248 L286 245 L386 215" stroke="white" stroke-opacity=".8" />
           <g
-            v-for="point in ['187 262', '293 290', '350 204']"
+            v-for="point in ['201 248', '286 245', '386 215']"
             :key="point"
             :transform="`translate(${point})`"
           >
@@ -193,46 +193,31 @@ const handleLogin = async () => {
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  container-type: size;
+  background: #052843;
 }
+/* The fingertips reach 57% of the image width. Leave space before the glass. */
 .artwork {
-  height: 100%;
-}
-.reach-guide {
-  display: none;
+  position: absolute;
+  width: 100%;
+  left: -5.5%;
+  top: min(0px, 12% - 9vw);
 }
 .scene img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 45% 12%;
+  height: auto;
 }
-/* Scale the illustration and joint markers as one unit, including on narrow screens. */
-@supports (width: 1cqh) {
-  .artwork {
-    position: absolute;
-    width: max(100%, 133.334cqh);
-    height: auto;
-    top: 12%;
-    left: 45%;
-    transform: translate(-45%, -12%);
-  }
-  .scene img {
-    height: auto;
-  }
-  .reach-guide {
-    position: absolute;
-    inset: 0 auto auto 0;
-    display: block;
-    width: 100%;
-    max-width: none;
-    filter: drop-shadow(0 1px 1.5px #06435e99);
-  }
+.reach-guide {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  filter: drop-shadow(0 1px 1.5px #06435e99);
 }
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
+  /* Fade to the same navy below the 4:3 artwork on tall screens. */
+  height: min(100%, 75vw);
   background: linear-gradient(180deg, #063e5e0a 30%, #05325126 54%, #052d4add 85%, #052843);
 }
 .caption {
@@ -511,7 +496,7 @@ details[open] summary :deep(svg:last-child) {
     display: none;
   }
 }
-/* Keep both the open palm and the therapist's supporting hand above the glass. */
+/* Keep the fingertips and the therapist's supporting hand clear of the glass. */
 @media (orientation: portrait), (max-width: 519px) {
   .login-page {
     display: flex;
@@ -520,17 +505,12 @@ details[open] summary :deep(svg:last-child) {
   }
   .scene {
     height: 100svh;
+    background: transparent;
   }
   .artwork {
-    position: absolute;
     top: 0;
     left: 0;
-    transform: none;
-    width: clamp(145%, 74svh, 164%);
-    height: auto;
-  }
-  .scene img {
-    height: auto;
+    width: clamp(145%, 74svh, 160%);
   }
   .scene::after,
   .caption {
@@ -563,8 +543,8 @@ details[open] summary :deep(svg:last-child) {
     padding-top: 47vw;
   }
   .artwork {
-    top: -10vw;
-    width: 132%;
+    top: -9vw;
+    width: 146%;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
