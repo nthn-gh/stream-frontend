@@ -64,6 +64,10 @@ Return the request promise and keep ordinary errors in the view's error state.
 The first render and its registered requests determine readiness. Later navigation,
 background updates and button actions use local feedback.
 
-There is no minimum duration. The overlay fades for 350 ms, then releases input and scrolling.
-Reduced motion skips the fade. A failed startup or a 30-second stall shows a retry screen.
+For sign-in, startup and the SVG introduction run in parallel. The form mounts after the
+last ECG point finishes drawing (9.55 seconds in the supplied artwork) and routing is ready.
+Only the heartbeat repeats if startup takes longer. The overlay fades for 350 ms before
+releasing input and scrolling. Authenticated routes and session errors skip the animation
+wait. Reduced motion shows the static mark and skips the fade. A failed startup or a
+30-second stall shows a retry screen.
 Run `npm run test:e2e -- e2e/startup-loader.spec.ts` for the mocked startup scenarios.

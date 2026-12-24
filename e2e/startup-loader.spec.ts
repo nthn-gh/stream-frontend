@@ -16,39 +16,82 @@ async function hold(page: Page, pattern: string) {
 }
 
 async function ready(page: Page) {
-  await expect(page.locator('stream-startup')).toHaveCount(0)
+  await expect(page.locator('stream-startup')).toHaveCount(0, { timeout: 15_000 })
   await expect(page.locator('#app')).toHaveJSProperty('inert', false)
   await expect(page.locator('#app')).not.toHaveAttribute('aria-busy')
   await expect(page.locator('html')).not.toHaveClass(/stream-starting/)
 }
 
 test.describe('STREAM startup', () => {
-  test('fast startup and refresh each dismiss once without waiting for the intro', async ({
+  test('sign-in follows the last ECG point once per document, including a refresh', async ({
     browser,
   }) => {
+    test.setTimeout(45_000)
     const context = await createBackend().newContext(browser, null)
     const page = await context.newPage()
     await page.addInitScript(() => {
-      const exits: number[] = []
-      Object.assign(window, { exits })
-      new MutationObserver((records) => {
-        for (const { target } of records) {
-          if (target instanceof HTMLElement && target.matches('stream-startup.is-exiting')) {
-            exits.push(performance.now())
-          }
+      const steps: string[] = []
+      Object.assign(window, { steps })
+      document.addEventListener('animationend', (event) => {
+        if (event.animationName === 'stCap') steps.push('formed')
+      })
+      document.addEventListener('transitionstart', (event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.matches('stream-startup') &&
+          event.propertyName === 'opacity'
+        )
+          steps.push('fade')
+      })
+      const mounted = new MutationObserver(() => {
+        if (document.querySelector('.login-form')) {
+          steps.push('login')
+          mounted.disconnect()
         }
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
+      })
+      mounted.observe(document, { subtree: true, childList: true })
     })
-    await page.goto('/#/login')
+    await page.goto('/')
     for (const reload of [false, true]) {
       if (reload) await page.reload()
-      await expect(page.locator('#app[data-v-app]')).toBeAttached()
-      await expect(page.locator('stream-startup')).toHaveCount(0, { timeout: 2000 })
+      await expect(page.locator('stream-startup .st-end')).toBeAttached()
+      await expect(page.locator('.login-form')).toHaveCount(0)
       await ready(page)
       await page.getByRole('button', { name: 'Show password' }).click()
       await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible()
-      expect(await page.evaluate(() => Reflect.get(window, 'exits'))).toHaveLength(1)
+      expect(await page.evaluate(() => Reflect.get(window, 'steps'))).toEqual([
+        'formed',
+        'login',
+        'fade',
+      ])
     }
+    await context.close()
+  })
+
+  test('a late route can reveal sign-in as soon as it resolves', async ({ browser }) => {
+    const context = await createBackend().newContext(browser, null)
+    const page = await context.newPage()
+    const login = await hold(page, '**/LoginView*')
+    await page.goto('/#/login', { waitUntil: 'domcontentloaded' })
+    await login.requested
+    const end = page.locator('stream-startup .st-end')
+    await end.evaluate((node) => node.getAnimations()[0]!.finished.then(() => true))
+    await expect(page.locator('stream-startup')).not.toHaveClass(/is-exiting/)
+    await expect(page.locator('#app')).toHaveJSProperty('inert', true)
+    login.release()
+    await expect(page.locator('stream-startup')).toHaveCount(0, { timeout: 4_000 })
+    await ready(page)
+    await context.close()
+  })
+
+  test('switching to reduced motion during formation releases sign-in', async ({ browser }) => {
+    const context = await createBackend().newContext(browser, null)
+    const page = await context.newPage()
+    await page.goto('/#/login')
+    await expect(page.locator('stream-startup .st-end')).toBeAttached()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.getByLabel('Email address')).toBeEditable({ timeout: 4_000 })
+    await ready(page)
     await context.close()
   })
 
@@ -71,12 +114,14 @@ test.describe('STREAM startup', () => {
       await expect(overlay).toHaveCSS('backdrop-filter', /blur\(24px\)/)
       await expect(overlay).toHaveCSS('transition-duration', reduced ? '0s' : '0.35s')
       expect(await overlay.boundingBox()).toEqual({ x: 0, y: 0, width, height })
-      const logo = overlay.locator('img')
-      await expect(logo).toHaveJSProperty('naturalWidth', 180)
-      const animated = await logo.evaluate((img: HTMLImageElement) =>
-        /stSign|stream-loader\.svg/.test(img.currentSrc),
-      )
-      expect(animated).toBe(!reduced)
+      const logo = overlay.locator(reduced ? 'img' : 'svg')
+      if (reduced) {
+        await expect(logo).toHaveJSProperty('naturalWidth', 180)
+        await expect(overlay.locator('svg')).toHaveCount(0)
+      } else {
+        await expect(overlay.locator('.st-end')).toBeAttached()
+        await expect(overlay.locator('img')).toBeHidden()
+      }
       const size = Math.min(210, Math.max(140, width * 0.16))
       expect(await logo.boundingBox()).toEqual({
         x: (width - size) / 2,
@@ -105,7 +150,7 @@ test.describe('STREAM startup', () => {
       await auth.requested
       const overlay = page.locator('stream-startup')
       await expect(overlay).toHaveCSS('background-color', 'rgb(245, 250, 253)')
-      const image = await overlay.locator('img').elementHandle()
+      const image = await overlay.locator('svg').elementHandle()
       auth.release()
       await data.requested
       await expect(overlay).toHaveCSS('opacity', '1')
@@ -113,7 +158,7 @@ test.describe('STREAM startup', () => {
       await expect(page.locator('#app')).toHaveJSProperty('inert', true)
       await expect(page.locator('html')).toHaveCSS('overflow', 'hidden')
       expect(
-        await image!.evaluate((img) => img === document.querySelector('stream-startup img')),
+        await image!.evaluate((img) => img === document.querySelector('stream-startup svg')),
       ).toBe(true)
       data.release()
       await ready(page)
@@ -200,8 +245,8 @@ test.describe('STREAM startup', () => {
     await ready(page)
     await page.unroute('**/LoginView*')
     await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(page.getByLabel('Email address')).toBeEditable()
     await ready(page)
+    await expect(page.getByLabel('Email address')).toBeEditable()
     await context.close()
   })
 })

@@ -15,9 +15,9 @@ export class StreamStartup extends HTMLElement {
 
     // Once static, keep this instance static even if the OS preference changes again.
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const still = this.querySelector('source')!
+    const artwork = this.querySelector('.stream-loading-logo > svg')
     const useStill = () => {
-      if (motion.matches) still.media = 'all'
+      if (motion.matches) artwork?.remove()
     }
     useStill()
     motion.addEventListener('change', useStill)
@@ -40,6 +40,18 @@ export class StreamStartup extends HTMLElement {
       motion.removeEventListener('change', useStill)
       this.dismiss(root)
     }
+  }
+
+  async finishLoginIntro() {
+    // The last ECG point finishes with the line. The heartbeat itself loops forever.
+    // Already finished animations resolve immediately. Switching to reduced motion
+    // cancels the animation and releases the wait without treating it as a failure.
+    const endpoint = this.querySelector('.st-end')
+    const intro = endpoint?.getAnimations?.().find((animation) => animation.playState === 'running')
+    if (!intro) return
+    await intro.finished.catch(() => undefined)
+    // The finished promise can resolve before the browser delivers animationend.
+    if (endpoint?.isConnected && !document.hidden) await new Promise(requestAnimationFrame)
   }
 
   private dismiss(root: HTMLElement) {

@@ -45,10 +45,22 @@ html.stream-starting body {
   display: block;
   width: clamp(140px, 16vw, 210px);
 }
-.stream-loading-logo img {
+.stream-loading-logo > svg,
+.stream-loading-logo > img {
   display: block;
   width: 100%;
   height: auto;
+}
+.stream-loading-logo > svg + img {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-loading-logo > svg {
+    display: none;
+  }
+  .stream-loading-logo > svg + img {
+    display: block;
+  }
 }
 .stream-loading-overlay.is-exiting {
   opacity: 0;

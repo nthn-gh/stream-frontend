@@ -65,7 +65,7 @@ test.describe.serial('administration module: manual test script', () => {
     await page.goto('/#/register')
     await expect(page).toHaveURL(/#\/login$/)
     await expect(page.getByRole('link', { name: /sign up/i })).toHaveCount(0)
-    await expect(page.getByText('Accounts are created by an administrator')).toBeVisible()
+    await expect(page.getByText('Accounts are created by an administrator')).toBeVisible({ timeout: 15_000 })
     await ctx.close()
   })
 
