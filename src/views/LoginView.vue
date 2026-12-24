@@ -1,73 +1,101 @@
 <template>
   <main class="login-page">
-    <picture class="scene" aria-hidden="true">
-      <source media="(orientation: portrait), (max-width: 519px)" :srcset="portrait" />
-      <source media="(max-aspect-ratio: 5/3), (max-width: 950px)" :srcset="tablet" />
-      <img :src="reach" alt="" width="1774" height="887" fetchpriority="high" />
-    </picture>
-    <div class="form-container">
-      <svg class="stream-lines" viewBox="0 0 218 72" fill="none" aria-hidden="true" focusable="false">
-        <path d="M0 28C90 27 115 98 231 14" stroke="#0a79ad" stroke-opacity=".4" />
-        <path d="M0 22C90 13 130 86 226 -17" stroke="#0f897e" stroke-opacity=".48" />
-        <circle cx="159" cy="31" r="3.8" fill="#1aa89b" />
-        <circle cx="126" cy="56" r="3.5" fill="#0a79ad" />
-      </svg>
-      <div class="brand">
-        <img :src="logoMark" alt="" width="53" height="48" />
-        STREAM
+    <div class="scene" aria-hidden="true">
+      <div class="artwork">
+        <picture>
+          <source media="(orientation: portrait), (max-width: 519px)" :srcset="portrait" />
+          <source media="(max-aspect-ratio: 5/3), (max-width: 950px)" :srcset="tablet" />
+          <img :src="reach" alt="" width="1774" height="887" fetchpriority="high" />
+        </picture>
+        <svg class="reach-guide" viewBox="0 0 840 420" fill="none">
+          <path d="M182 249 L279 236 L381 174" stroke="white" stroke-opacity=".9" />
+          <g
+            v-for="point in ['182 249', '279 236', '381 174']"
+            :key="point"
+            :transform="`translate(${point})`"
+          >
+            <circle r="6.5" fill="#0A9C9A" fill-opacity=".75" stroke="white" stroke-width=".9" />
+            <circle r="3" fill="white" />
+          </g>
+        </svg>
       </div>
-      <section class="login-panel" aria-labelledby="login-title">
-        <h1 id="login-title">Portal sign in</h1>
-        <p class="lead">For therapists and administrators</p>
-        <form @submit.prevent="handleLogin" class="login-form">
-          <AppInput
-            v-model="form.email"
-            type="email"
-            label="Email address"
-            autocomplete="username"
-            placeholder="name@clinic.com"
-            :error="errors.email"
-            :disabled="isLoading"
-          >
-            <template #iconLeft><AppIcon :icon="Mail" /></template>
-          </AppInput>
+    </div>
+    <div class="caption">
+      <p>Stroke rehabilitation,<br /><span>closer to home.</span></p>
+      <svg viewBox="0 0 800 190" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <path
+          v-for="line in 14"
+          :key="line"
+          :d="`M-10 ${100 + line * 6} C260 ${255 - line * 4} 425 ${50 + line * 14} 810 ${8 + line * 5}`"
+        />
+      </svg>
+    </div>
+    <div class="form-container">
+      <div class="login-content">
+        <div class="brand">
+          <img :src="logoMark" alt="" width="53" height="48" />
+          STREAM
+        </div>
+        <section class="login-panel" aria-labelledby="login-title">
+          <h1 id="login-title">Portal sign in</h1>
+          <p class="lead">For therapists and administrators</p>
+          <form @submit.prevent="handleLogin" class="login-form">
+            <AppInput
+              v-model="form.email"
+              type="email"
+              label="Email address"
+              autocomplete="username"
+              placeholder="name@clinic.com"
+              :error="errors.email"
+              :disabled="isLoading"
+            >
+              <template #iconLeft><AppIcon :icon="Mail" /></template>
+            </AppInput>
 
-          <AppInput
-            v-model="form.password"
-            :type="showPassword ? 'text' : 'password'"
-            label="Password"
-            autocomplete="current-password"
-            placeholder="Enter your password"
-            :error="errors.password"
-            :disabled="isLoading"
-          >
-            <template #iconLeft><AppIcon :icon="LockKeyhole" /></template>
-            <template #iconRight>
-              <button
-                type="button"
-                @click="showPassword = !showPassword"
-                class="password-toggle"
-                :aria-label="showPassword ? 'Hide password' : 'Show password'"
-              >
-                <AppIcon :icon="showPassword ? EyeOff : Eye" />
-              </button>
-            </template>
-          </AppInput>
+            <AppInput
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              label="Password"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              :error="errors.password"
+              :disabled="isLoading"
+            >
+              <template #iconLeft><AppIcon :icon="LockKeyhole" /></template>
+              <template #iconRight>
+                <button
+                  type="button"
+                  @click="showPassword = !showPassword"
+                  class="password-toggle"
+                  :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                >
+                  <AppIcon :icon="showPassword ? EyeOff : Eye" />
+                </button>
+              </template>
+            </AppInput>
 
-          <AppButton type="submit" variant="primary" class="btn-login" :disabled="isLoading">
-            {{ isLoading ? 'Signing in…' : 'Sign in' }}
-            <AppIcon v-if="!isLoading" :icon="ArrowRight" />
-          </AppButton>
+            <AppButton type="submit" variant="primary" class="btn-login" :disabled="isLoading">
+              {{ isLoading ? 'Signing in…' : 'Sign in' }}
+              <AppIcon v-if="!isLoading" :icon="ArrowRight" />
+            </AppButton>
 
-          <p v-if="errors.general" role="alert" class="error-message">
-            {{ errors.general }}
-          </p>
-        </form>
-        <p class="account-help">
-          <AppIcon :icon="Info" size="sm" />
-          <span>Accounts are created by an administrator. <br />Contact your clinic for sign-in help.</span>
-        </p>
-      </section>
+            <p v-if="errors.general" role="alert" class="error-message">
+              {{ errors.general }}
+            </p>
+          </form>
+          <details class="account-help">
+            <summary>
+              <AppIcon :icon="CircleHelp" />
+              <span>
+                Need help signing in?
+                <small>Accounts are created by an administrator.</small>
+              </span>
+              <AppIcon :icon="ChevronDown" size="sm" />
+            </summary>
+            <p>Contact your clinic administrator to request access or get help with your password.</p>
+          </details>
+        </section>
+      </div>
     </div>
   </main>
 </template>
@@ -78,7 +106,7 @@ import { useRouter } from 'vue-router'
 import reach from '@/assets/brand/reach.webp'
 import tablet from '@/assets/brand/reach-tablet.webp'
 import portrait from '@/assets/brand/reach-portrait.webp'
-import { ArrowRight, Eye, EyeOff, Info, LockKeyhole, Mail } from 'lucide-vue-next'
+import { ArrowRight, ChevronDown, CircleHelp, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useAuthStore } from '@/stores/authStore'
 import AppInput from '@/components/shared/AppInput.vue'
@@ -153,19 +181,16 @@ const handleLogin = async () => {
 
 <style scoped>
 .login-page {
-  --ink: #102b42;
-  --hint: #354f61;
-  --text-primary: var(--ink);
-  --text-muted: #506577;
-  --status-danger-text: #962020;
+  --text-primary: #0e2d45;
+  --text-muted: #587085;
+  --status-danger-text: #a02129;
   color-scheme: light;
   min-height: 100svh;
   position: relative;
   isolation: isolate;
   display: grid;
-  align-items: center;
-  padding: 26px clamp(26px, 18vw - 160px, 14vw) 26px 0;
-  color: var(--ink);
+  grid-template-columns: 57% 43%;
+  color: var(--text-primary);
   background: #c7e8ec;
 }
 .scene {
@@ -173,106 +198,154 @@ const handleLogin = async () => {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+}
+.artwork {
+  height: 100%;
+}
+.reach-guide {
+  display: none;
 }
 .scene img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 30% 37%;
-  filter: saturate(0.88);
+  object-position: 45% 31%;
 }
-/* Keep daylight on the people, with deeper contrast behind the glass. */
+/* Scale the guide and illustration together, using the selected asset's aspect ratio. */
+@supports (width: 1cqh) {
+  .artwork {
+    position: absolute;
+    width: max(100%, 200cqh);
+    height: auto;
+    top: 31%;
+    left: 45%;
+    transform: translate(-45%, -31%);
+  }
+  .scene img {
+    height: auto;
+  }
+  .reach-guide {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
+    width: 100%;
+    max-width: none;
+    filter: drop-shadow(0 1px 1.5px #06435e99);
+  }
+  @media (max-aspect-ratio: 5/3), (max-width: 950px) {
+    .artwork {
+      width: max(100%, 133.334cqh);
+    }
+  }
+  @media (orientation: portrait), (max-width: 519px) {
+    .artwork {
+      width: max(100%, 52.782cqh);
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    /* Portrait artwork is cropped to the left 62.5% of the original. */
+    .reach-guide {
+      width: 160%;
+    }
+  }
+}
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, #0f40530a 30%, #103e591a 48%, #0c365e77 71%, #03294799),
-    linear-gradient(0deg, #0c324336, transparent 50%);
+  background: linear-gradient(180deg, #063e5e0a 30%, #05325126 54%, #052d4add 85%, #052843);
+}
+.caption {
+  position: relative;
+  align-self: end;
+  overflow: hidden;
+  padding: 5vw 5vw clamp(60px, 10svh, 130px);
+  color: white;
+  font-size: clamp(32px, 3.5vw, 64px);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+}
+.caption span {
+  color: #a4f3e9;
+}
+.caption svg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 53%;
+  stroke: #78e0e6;
+  opacity: 0.42;
+  stroke-width: 0.85;
 }
 .form-container {
-  position: relative;
-  isolation: isolate;
-  justify-self: end;
-  width: clamp(374px, 33vw, 478px);
-  padding: 36px clamp(28px, 3vw, 42px) 32px;
-  border: 1px solid #ffffffdc;
-  border-radius: 21px;
-  background: #eff9fd;
-  box-shadow: 0 18px 60px #021a3440, inset 0 1px 0 #ffffffad;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 40px 4vw;
+  background: #f5fafc;
+  border-left: 1px solid white;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .form-container {
-    background: linear-gradient(135deg, #fffffff0, #eefaffcd 53%, #e8fbfac4);
-    -webkit-backdrop-filter: blur(24px);
-    backdrop-filter: blur(24px);
+    background: linear-gradient(155deg, #f0fbffde, #ffffffed 59%, #daf7f8da);
+    -webkit-backdrop-filter: blur(28px) saturate(95%);
+    backdrop-filter: blur(28px) saturate(95%);
   }
 }
-.stream-lines {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto auto;
-  width: 48%;
-  stroke-width: 1.25;
-  border-top-right-radius: inherit;
-  mask-image: linear-gradient(90deg, transparent, black 60%);
-  pointer-events: none;
+.login-content {
+  width: min(100%, 420px);
+  min-width: 0;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 21px;
+  gap: 10px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  margin-bottom: 27px;
+  letter-spacing: 0.11em;
+  margin-bottom: clamp(36px, 6svh, 70px);
 }
 .brand img {
-  width: 43px;
+  width: 48px;
   height: auto;
 }
 h1 {
-  font-size: clamp(30px, 2.45vw, 36px);
-  line-height: 1.18;
+  font-size: clamp(34px, 3vw, 44px);
+  line-height: 1.14;
   font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
 }
 .lead {
-  margin-top: 5px;
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--hint);
+  margin-top: 10px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #405e73;
 }
 .login-form {
   display: grid;
-  gap: 18px;
-  margin-top: 26px;
+  gap: 22px;
+  margin-top: 33px;
 }
 .login-form :deep(.input-label) {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
 }
 .login-form :deep(.input-shell) {
-  padding: 0 4px 0 14px;
-  gap: 11px;
-  color: #456478;
-  min-height: 50px;
-  border-radius: 10px;
-  border-color: #738995;
-  background: #ffffffce;
-  box-shadow: inset 0 1px 0 white, 0 2px 3px #102d4405;
-}
-.login-form :deep(svg) {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.85;
+  padding: 0 5px 0 16px;
+  gap: 12px;
+  color: #506f82;
+  min-height: 54px;
+  border-radius: 11px;
+  border-color: #788fa0;
+  background: #ffffffed;
+  box-shadow: 0 2px 3px #0f365508;
 }
 .login-form :deep(.input-control),
 .login-form :deep(.icon-right) {
   padding: 0;
-}
-.login-form :deep(.input-control::placeholder) {
-  font-size: 15px;
 }
 .login-form :deep(.input-shell:focus-within) {
   box-shadow: 0 0 0 3px #0a79ad33;
@@ -295,202 +368,222 @@ h1 {
   background: #0a79ad10;
 }
 .btn-login {
-  height: 51px;
-  margin-top: 5px;
+  min-height: 54px;
+  margin-top: 7px;
   font-size: 16px;
-  gap: 10px;
-  border-radius: 10px;
-  box-shadow: 0 3px 8px #0d466a22;
+  gap: 12px;
+  border-radius: 11px;
+  box-shadow: 0 4px 10px #0649671c;
 }
 .btn-login:focus-visible,
-.password-toggle:focus-visible {
+.password-toggle:focus-visible,
+summary:focus-visible {
   outline: 3px solid #08628d;
   outline-offset: 3px;
 }
 .account-help {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 23px;
-  padding-top: 19px;
-  border-top: 1px solid #1a465c30;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--hint);
+  margin-top: 32px;
+  border-top: 1px solid #c4d6e1;
+  padding-top: 12px;
+  color: #405e73;
+  font-size: 14px;
 }
-.account-help :deep(svg) {
-  margin-top: 3px;
-  color: #305d76;
+summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  color: #175472;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+summary small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #405e73;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:hover {
+  color: #08628d;
+}
+summary :deep(svg:last-child) {
+  margin-left: auto;
+}
+details[open] summary :deep(svg:last-child) {
+  transform: rotate(180deg);
+}
+.account-help p {
+  padding: 8px 12px 8px 30px;
 }
 .error-message {
   color: var(--status-danger-text);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-@media (max-aspect-ratio: 5/3), (max-width: 950px) {
-  .scene img {
-    object-position: 38% 20%;
-  }
-}
-@media (max-height: 690px), (max-width: 1100px) {
+@media (max-width: 1100px), (max-height: 710px) {
   .form-container {
-    padding: 26px;
-    border-radius: 18px;
+    padding: 22px 3vw;
   }
   .brand {
-    font-size: 18px;
-    margin-bottom: 18px;
+    margin-bottom: 25px;
+    font-size: 19px;
   }
   .brand img {
-    width: 38px;
+    width: 40px;
+  }
+  .lead {
+    font-size: 15px;
   }
   .login-form {
-    margin-top: 20px;
-    gap: 15px;
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .login-form :deep(.input-shell),
+  .btn-login {
+    min-height: 50px;
+  }
+  .account-help {
+    margin-top: 22px;
+    padding-top: 8px;
+  }
+}
+@media (max-width: 860px), (max-height: 600px) {
+  .form-container {
+    padding: 16px 2.8vw;
+  }
+  .brand {
+    margin-bottom: 16px;
+    font-size: 17px;
+  }
+  .brand img {
+    width: 35px;
+  }
+  h1 {
+    font-size: 29px;
+  }
+  .lead {
+    margin-top: 5px;
+    font-size: 14px;
+  }
+  .login-form {
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .login-form :deep(.app-input) {
+    gap: 5px;
+  }
+  .login-form :deep(.input-shell) {
+    gap: 9px;
+    padding-inline: 11px 2px;
+  }
+  .login-form :deep(.input-control::placeholder) {
+    font-size: 14px;
+  }
+  .login-form :deep(.input-label) {
+    font-size: 14px;
+  }
+  .btn-login {
+    margin-top: 3px;
   }
   .account-help {
     margin-top: 18px;
-    padding-top: 15px;
-    font-size: 13px;
+    padding-top: 4px;
   }
 }
-@media (max-width: 950px) {
-  .login-page {
-    padding-right: 2.5vw;
-  }
-  .form-container {
-    width: 41vw;
-    padding: 22px;
-  }
-  h1 {
-    font-size: clamp(26px, 3.6vw, 31px);
-  }
-}
-@media (max-height: 600px), (max-width: 480px) and (max-height: 733px) {
-  .login-page {
-    padding-block: 10px;
-  }
-  .form-container {
-    padding: 16px 20px;
-  }
-  .brand {
-    margin-bottom: 9px;
-    font-size: 16px;
-  }
-  .brand img {
-    width: 34px;
-  }
+@media (max-height: 495px) and (orientation: landscape), (max-width: 690px) and (orientation: landscape) {
+  .caption,
   .lead {
     display: none;
   }
+  .form-container {
+    grid-column: 2;
+    padding: 10px 2vw;
+  }
+  .brand {
+    margin-bottom: 7px;
+  }
+  .brand img {
+    width: 30px;
+  }
+  h1 {
+    font-size: 25px;
+  }
   .login-form {
-    gap: 10px;
-    margin-top: 14px;
+    gap: 8px;
+    margin-top: 10px;
   }
   .login-form :deep(.app-input) {
-    gap: 4px;
+    gap: 3px;
   }
   .login-form :deep(.input-shell),
   .btn-login {
     min-height: 46px;
-    height: 46px;
   }
   .account-help {
-    margin-top: 14px;
-    padding-top: 12px;
+    margin-top: 12px;
+    padding-top: 0;
   }
 }
-@media (max-width: 780px) and (orientation: landscape) {
-  .form-container {
-    width: 42vw;
-    padding: 14px;
-  }
-  .login-form :deep(.input-shell) {
-    padding-inline: 9px 1px;
-    gap: 6px;
-  }
-  .login-form :deep(.input-control::placeholder) {
-    font-size: 13px;
-  }
-}
-@media (max-width: 780px), (max-height: 600px) {
-  .account-help br,
-  .account-help :deep(svg) {
+@media (max-width: 670px) and (orientation: landscape) {
+  .login-form :deep(.input-shell > svg) {
     display: none;
   }
 }
-@media (max-width: 620px) and (orientation: landscape) {
-  .login-form :deep(.input-control::placeholder) {
-    color: transparent;
-  }
-}
-@media (max-height: 355px) and (orientation: landscape) {
-  .login-page {
-    padding-block: 6px;
-  }
-  .brand {
-    margin-bottom: 4px;
-  }
-  .brand img {
-    width: 28px;
-  }
-  .login-form {
-    margin-top: 8px;
-    gap: 6px;
-  }
-  .login-form :deep(.app-input) {
-    gap: 2px;
-  }
-}
-/* Place the form below the guided reach on the portrait artwork. */
+/* Keep the reach and the therapist's supporting hand above the glass. */
 @media (orientation: portrait), (max-width: 519px) {
   .login-page {
-    padding: max(65vw, 35svh) 15px 20px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    padding-top: max(62vw, 36svh);
+  }
+  .scene {
+    height: 100svh;
   }
   .scene img {
     object-position: center top;
   }
-  .scene::after {
-    background: linear-gradient(180deg, transparent 22%, #0a35544d 43%, #06293e96);
+  .scene::after,
+  .caption {
+    display: none;
   }
   .form-container {
-    width: min(100%, 448px);
-    justify-self: center;
+    border-left: 0;
+    border-top: 1px solid white;
+    border-radius: 28px 28px 0 0;
+    flex: 1;
+    padding: 28px 6vw;
   }
 }
-@media (orientation: portrait) and (min-aspect-ratio: 4/5) and (min-width: 600px) {
-  .login-page {
-    padding-top: 56vw;
-  }
-  .scene img {
-    object-position: center 14%;
-  }
+@media (max-width: 480px) and (max-height: 750px), (orientation: portrait) and (min-aspect-ratio: 4/5) {
   .form-container {
-    padding-block: 18px;
+    padding-block: 16px;
+  }
+  .brand {
+    margin-bottom: 10px;
   }
   .lead {
     display: none;
   }
+  .account-help {
+    margin-top: 12px;
+  }
 }
-@media (max-width: 480px) {
-  .form-container {
-    padding: clamp(17px, 5.5vw, 24px);
+@media (orientation: portrait) and (min-aspect-ratio: 4/5) {
+  .login-page {
+    padding-top: 47vw;
   }
-  h1 {
-    font-size: 28px;
-  }
-  .lead {
-    font-size: 14px;
-  }
-  .login-form :deep(.input-shell) {
-    gap: 8px;
-    padding-left: 11px;
+  .artwork {
+    top: -13vw;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .form-container {
-    background: #eff9fd;
+    background: #f5fafc;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
