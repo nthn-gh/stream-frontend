@@ -6,13 +6,19 @@
       <img :src="reach" alt="" width="1774" height="887" fetchpriority="high" />
     </picture>
     <div class="form-container">
+      <svg class="stream-lines" viewBox="0 0 218 72" fill="none" aria-hidden="true" focusable="false">
+        <path d="M0 28C90 27 115 98 231 14" stroke="#0a79ad" stroke-opacity=".4" />
+        <path d="M0 22C90 13 130 86 226 -17" stroke="#0f897e" stroke-opacity=".48" />
+        <circle cx="159" cy="31" r="3.8" fill="#1aa89b" />
+        <circle cx="126" cy="56" r="3.5" fill="#0a79ad" />
+      </svg>
       <div class="brand">
         <img :src="logoMark" alt="" width="53" height="48" />
         STREAM
       </div>
       <section class="login-panel" aria-labelledby="login-title">
         <h1 id="login-title">Portal sign in</h1>
-        <p class="lead">For STREAM therapists and administrators.</p>
+        <p class="lead">For therapists and administrators</p>
         <form @submit.prevent="handleLogin" class="login-form">
           <AppInput
             v-model="form.email"
@@ -57,7 +63,10 @@
             {{ errors.general }}
           </p>
         </form>
-        <p class="account-help">Accounts are created by an administrator. Contact your clinic administrator for sign-in help.</p>
+        <p class="account-help">
+          <AppIcon :icon="Info" size="sm" />
+          <span>Accounts are created by an administrator. <br />Contact your clinic for sign-in help.</span>
+        </p>
       </section>
     </div>
   </main>
@@ -69,7 +78,7 @@ import { useRouter } from 'vue-router'
 import reach from '@/assets/brand/reach.webp'
 import tablet from '@/assets/brand/reach-tablet.webp'
 import portrait from '@/assets/brand/reach-portrait.webp'
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-vue-next'
+import { ArrowRight, Eye, EyeOff, Info, LockKeyhole, Mail } from 'lucide-vue-next'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useAuthStore } from '@/stores/authStore'
 import AppInput from '@/components/shared/AppInput.vue'
@@ -144,18 +153,18 @@ const handleLogin = async () => {
 
 <style scoped>
 .login-page {
-  --ink: #10273e;
-  --hint: #27475b;
+  --ink: #102b42;
+  --hint: #354f61;
   --text-primary: var(--ink);
-  --text-muted: #40586a;
-  --status-danger-text: #9c2424;
+  --text-muted: #506577;
+  --status-danger-text: #962020;
   color-scheme: light;
   min-height: 100svh;
   position: relative;
   isolation: isolate;
   display: grid;
   align-items: center;
-  padding: 28px clamp(22px, 22vw - 255px, 13vw) 28px 0;
+  padding: 26px clamp(26px, 18vw - 160px, 14vw) 26px 0;
   color: var(--ink);
   background: #c7e8ec;
 }
@@ -163,7 +172,6 @@ const handleLogin = async () => {
   position: absolute;
   inset: 0;
   z-index: -1;
-  overflow: hidden;
   pointer-events: none;
 }
 .scene img {
@@ -171,75 +179,105 @@ const handleLogin = async () => {
   height: 100%;
   object-fit: cover;
   object-position: 30% 37%;
+  filter: saturate(0.88);
+}
+/* Keep daylight on the people, with deeper contrast behind the glass. */
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0f40530a 30%, #103e591a 48%, #0c365e77 71%, #03294799),
+    linear-gradient(0deg, #0c324336, transparent 50%);
 }
 .form-container {
+  position: relative;
+  isolation: isolate;
   justify-self: end;
-  width: clamp(354px, 33vw, 514px);
-  padding: clamp(26px, 3vw, 48px);
-  background: #eefaff;
-  border: 1px solid #ffffffde;
-  border-radius: 28px;
-  box-shadow: inset 0 1px 0 #fff, 0 20px 64px #10273e38, 0 4px 12px #10273e12;
+  width: clamp(374px, 33vw, 478px);
+  padding: 36px clamp(28px, 3vw, 42px) 32px;
+  border: 1px solid #ffffffdc;
+  border-radius: 21px;
+  background: #eff9fd;
+  box-shadow: 0 18px 60px #021a3440, inset 0 1px 0 #ffffffad;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .form-container {
-    background: linear-gradient(140deg, #ffffffd4, #ebfaff9e 53%, #dbf8f8bd);
-    -webkit-backdrop-filter: blur(20px) saturate(115%);
-    backdrop-filter: blur(20px) saturate(115%);
+    background: linear-gradient(135deg, #fffffff0, #eefaffcd 53%, #e8fbfac4);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
   }
+}
+.stream-lines {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  width: 48%;
+  stroke-width: 1.25;
+  border-top-right-radius: inherit;
+  mask-image: linear-gradient(90deg, transparent, black 60%);
+  pointer-events: none;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   font-size: 21px;
   font-weight: 700;
-  letter-spacing: 0.09em;
-  margin-bottom: 28px;
+  letter-spacing: 0.1em;
+  margin-bottom: 27px;
 }
 .brand img {
-  width: 47px;
+  width: 43px;
   height: auto;
 }
 h1 {
-  font-size: clamp(31px, 2.75vw, 44px);
-  line-height: 1.12;
+  font-size: clamp(30px, 2.45vw, 36px);
+  line-height: 1.18;
   font-weight: 700;
   letter-spacing: -0.035em;
 }
 .lead {
-  margin-top: 8px;
+  margin-top: 5px;
   font-size: 15px;
+  line-height: 1.45;
   color: var(--hint);
 }
 .login-form {
   display: grid;
-  gap: 19px;
-  margin-top: 28px;
+  gap: 18px;
+  margin-top: 26px;
 }
 .login-form :deep(.input-label) {
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 600;
 }
 .login-form :deep(.input-shell) {
-  padding: 0 6px 0 15px;
-  gap: 12px;
-  color: var(--hint);
-  min-height: 54px;
-  border-radius: 13px;
-  border-color: #607e92;
-  background: linear-gradient(115deg, #ffffffd6, #ffffff96);
-  box-shadow: inset 0 2px 0 #fffe, 0 4px 12px #194d6a0c;
+  padding: 0 4px 0 14px;
+  gap: 11px;
+  color: #456478;
+  min-height: 50px;
+  border-radius: 10px;
+  border-color: #738995;
+  background: #ffffffce;
+  box-shadow: inset 0 1px 0 white, 0 2px 3px #102d4405;
 }
-.login-form :deep(.input-control) {
-  padding: 0;
+.login-form :deep(svg) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
 }
+.login-form :deep(.input-control),
 .login-form :deep(.icon-right) {
   padding: 0;
 }
+.login-form :deep(.input-control::placeholder) {
+  font-size: 15px;
+}
 .login-form :deep(.input-shell:focus-within) {
-  outline: 3px solid #0a79ad55;
+  box-shadow: 0 0 0 3px #0a79ad33;
   border-color: #086899;
-  background: #fffe;
+  background: white;
 }
 .login-form :deep(.input-shell--error) {
   border-color: var(--status-danger-text);
@@ -250,59 +288,69 @@ h1 {
   width: 44px;
   height: 44px;
   cursor: pointer;
-  border-radius: 9px;
+  border-radius: 8px;
+}
+.password-toggle:hover {
+  color: #08628d;
+  background: #0a79ad10;
 }
 .btn-login {
-  position: relative;
+  height: 51px;
+  margin-top: 5px;
   font-size: 16px;
-  border-radius: 13px;
-  height: 54px;
-  margin-top: 7px;
-  box-shadow: 0 6px 14px #046b9626;
+  gap: 10px;
+  border-radius: 10px;
+  box-shadow: 0 3px 8px #0d466a22;
 }
-.btn-login :deep(svg) {
-  position: absolute;
-  right: 20px;
+.btn-login:focus-visible,
+.password-toggle:focus-visible {
+  outline: 3px solid #08628d;
+  outline-offset: 3px;
 }
 .account-help {
-  margin: 22px auto 0;
-  font-size: 14px;
-  text-align: center;
-  text-wrap: balance;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 23px;
+  padding-top: 19px;
+  border-top: 1px solid #1a465c30;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--hint);
+}
+.account-help :deep(svg) {
+  margin-top: 3px;
+  color: #305d76;
 }
 .error-message {
   color: var(--status-danger-text);
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 @media (max-aspect-ratio: 5/3), (max-width: 950px) {
   .scene img {
     object-position: 38% 20%;
   }
 }
-@media (max-height: 760px), (max-width: 1050px) {
+@media (max-height: 690px), (max-width: 1100px) {
+  .form-container {
+    padding: 26px;
+    border-radius: 18px;
+  }
   .brand {
-    margin-bottom: 16px;
     font-size: 18px;
+    margin-bottom: 18px;
   }
   .brand img {
-    width: 40px;
+    width: 38px;
   }
   .login-form {
-    margin-top: 19px;
-    gap: 14px;
-  }
-  .login-form :deep(.input-shell) {
-    min-height: 50px;
-    gap: 8px;
-    padding-left: 12px;
-  }
-  .btn-login {
-    height: 50px;
-    margin-top: 3px;
+    margin-top: 20px;
+    gap: 15px;
   }
   .account-help {
-    margin-top: 16px;
+    margin-top: 18px;
+    padding-top: 15px;
     font-size: 13px;
   }
 }
@@ -311,60 +359,67 @@ h1 {
     padding-right: 2.5vw;
   }
   .form-container {
-    padding: 24px;
-    border-radius: 22px;
-    width: 40vw;
+    width: 41vw;
+    padding: 22px;
   }
   h1 {
-    font-size: clamp(26px, 3.6vw, 32px);
+    font-size: clamp(26px, 3.6vw, 31px);
   }
 }
-@media (max-height: 590px) {
+@media (max-height: 600px), (max-width: 480px) and (max-height: 733px) {
   .login-page {
-    padding-block: 12px;
+    padding-block: 10px;
   }
   .form-container {
     padding: 16px 20px;
   }
-  .lead {
-    display: none;
-  }
   .brand {
-    margin-bottom: 8px;
+    margin-bottom: 9px;
     font-size: 16px;
   }
   .brand img {
     width: 34px;
   }
+  .lead {
+    display: none;
+  }
   .login-form {
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 14px;
   }
   .login-form :deep(.app-input) {
     gap: 4px;
   }
-  .login-form :deep(.input-shell), .btn-login {
+  .login-form :deep(.input-shell),
+  .btn-login {
     min-height: 46px;
     height: 46px;
   }
   .account-help {
-    margin-top: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
   }
 }
-@media (min-width: 520px) and (max-width: 780px) and (orientation: landscape) {
+@media (max-width: 780px) and (orientation: landscape) {
   .form-container {
     width: 42vw;
     padding: 14px;
-  }
-  .login-form :deep(.input-control::placeholder) {
-    font-size: 13px;
   }
   .login-form :deep(.input-shell) {
     padding-inline: 9px 1px;
     gap: 6px;
   }
+  .login-form :deep(.input-control::placeholder) {
+    font-size: 13px;
+  }
 }
-@media (min-width: 520px) and (max-width: 620px) and (orientation: landscape) {
+@media (max-width: 780px), (max-height: 600px) {
+  .account-help br,
+  .account-help :deep(svg) {
+    display: none;
+  }
+}
+@media (max-width: 620px) and (orientation: landscape) {
   .login-form :deep(.input-control::placeholder) {
     color: transparent;
   }
@@ -386,21 +441,21 @@ h1 {
   .login-form :deep(.app-input) {
     gap: 2px;
   }
-  .login-form :deep(.input-label) {
-    font-size: 14px;
-  }
 }
-/* The portrait painting puts the guided reach above the sign-in panel. */
+/* Place the form below the guided reach on the portrait artwork. */
 @media (orientation: portrait), (max-width: 519px) {
   .login-page {
-    padding: max(65vw, 35svh) 14px 20px;
+    padding: max(65vw, 35svh) 15px 20px;
     align-items: start;
   }
   .scene img {
     object-position: center top;
   }
+  .scene::after {
+    background: linear-gradient(180deg, transparent 22%, #0a35544d 43%, #06293e96);
+  }
   .form-container {
-    width: min(100%, 460px);
+    width: min(100%, 448px);
     justify-self: center;
   }
 }
@@ -420,30 +475,22 @@ h1 {
 }
 @media (max-width: 480px) {
   .form-container {
-    padding: clamp(18px, 5.5vw, 26px);
+    padding: clamp(17px, 5.5vw, 24px);
   }
   h1 {
-    font-size: 29px;
+    font-size: 28px;
   }
   .lead {
     font-size: 14px;
   }
-}
-@media (max-width: 480px) and (max-height: 733px) {
-  .lead {
-    display: none;
-  }
-  .brand {
-    margin-bottom: 10px;
-  }
-  .login-form {
-    margin-top: 14px;
-    gap: 12px;
+  .login-form :deep(.input-shell) {
+    gap: 8px;
+    padding-left: 11px;
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .form-container {
-    background: #eefaff;
+    background: #eff9fd;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
